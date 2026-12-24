@@ -4,8 +4,8 @@ Python 3.9 or later, no packages. Commands (run each with -h for its options):
 
   prepare       cut a Compustat-style annual file down to the columns used here
   add-labels    turn one filing's classifier output into one row of the AI activity file
-  screen        list the companies for one pricing year, those that match all three filters first
-  backtest      test whether past matches earned higher returns the following year
+  screen        rank the companies of one pricing year by idea score: low value, concrete AI use, business trend
+  backtest      test whether past top-ranked companies earned higher returns the following year
 
 How a company-year is built
   fundamentals  fiscal year t, from the 10-K for year t
@@ -318,6 +318,63 @@ def flags(o, a):
     o["match"] = o["strong_ai"] and o["cheap"] and o["not_shrinking"]
 
 
+WEIGHTS = {"value": 0.4, "ai": 0.4, "trend": 0.2}        # fixed before any ranking was seen; do not tune them
+
+
+def percentiles(values):
+    """0 to 100 for each value, ties sharing their average place; None stays None."""
+    values = [None if v is None else round(v, 9) for v in values]        # rounding noise is not a difference
+    known = sorted(v for v in values if v is not None)
+    place = {}
+    for i, v in enumerate(known):
+        place.setdefault(v, []).append(i)
+    return [None if v is None else 100 * (mean(place[v]) + 0.5) / len(known) for v in values]
+
+
+def score(obs, weights=WEIGHTS, top=20):
+    """Idea score, 0 to 100: weighted geometric mean of low value, concrete AI use and business trend.
+
+    A company without AI data, or without a prior year to compare with, is not ranked."""
+    groups, years = defaultdict(list), defaultdict(list)
+    for o in obs:
+        groups[o["year"], o["industry"]].append(o)
+    for g in groups.values():
+        for o, a, b in zip(g, percentiles([o["growth"] for o in g]), percentiles([o["margin_change"] for o in g])):
+            known = [v for v in (a, b) if v is not None]
+            o["trend_score"] = mean(known) if known else None
+            o["value_score"] = 100 - o["gap_pct"]
+            o["ai_score"] = None if o["ai_activity"] is None else 100 * (1 - 0.5 ** (o["ai_activity"] / 1.5))
+            parts = {k: o[k + "_score"] for k in weights}
+            o["idea_score"] = None if None in parts.values() else 0.0 if min(parts.values()) <= 0 else \
+                math.exp(sum(w * math.log(parts[k]) for k, w in weights.items()) / sum(weights.values()))
+            o["rank"], o["concerns"] = None, concerns(o)
+            if o["idea_score"]:
+                years[o["year"]].append(o)
+    for g in years.values():
+        for n, o in enumerate(sorted(g, key=lambda o: -o["idea_score"]), 1):
+            o["rank"] = n
+    for o in obs:
+        o["top"] = o["rank"] is not None and o["rank"] <= top
+
+
+def concerns(o):
+    """What to look into before taking a high score seriously. These do not change the score."""
+    c = []
+    if o["loss"]:
+        c.append("loses money")
+    if o["gap_pct"] <= 5:
+        c.append("extremely low value, look for a cause")
+    if o["within_error"]:
+        c.append("low value is within model error")
+    if o["ai_activity"] is not None and 0 < o["ai_activity"] < 1.5:
+        c.append("thin AI evidence")
+    if o["growth"] is not None and o["growth"] > 1:
+        c.append("sales more than doubled")
+    if o["growth"] is not None and o["growth"] < 0:
+        c.append("sales fell")
+    return "; ".join(c)
+
+
 def distinct(texts, same=0.6):
     """Group near-identical sentences: a list of index lists. Same = share of words in common (Jaccard)."""
     groups = []
@@ -401,9 +458,9 @@ def cmd_add_labels(a):
     print(f"CIK {a.cik}: AI activity {act:.2f} from {n_ai} distinct AI sentences")
 
 
-OUT = ["company", "tic", "cik", "industry_name", "fiscal_year_end", "filed", "price_date", "market_cap",
-       "industry_rank_pct", "model_error", "within_error", "ai_activity", "ai_sentences", "growth", "margin", "margin_change",
-       "loss", "strong_ai", "cheap", "not_shrinking", "match"]
+OUT = ["rank", "company", "tic", "cik", "industry_name", "idea_score", "value_score", "ai_score", "trend_score", "concerns",
+       "price_date", "fiscal_year_end", "filed", "market_cap", "industry_rank_pct", "model_error", "within_error",
+       "ai_activity", "ai_sentences", "growth", "margin", "margin_change", "loss"]
 
 
 def load(a):
@@ -412,6 +469,7 @@ def load(a):
     obs, fits = value(obs, a.min_group)
     for o in obs:
         flags(o, a)
+    score(obs, top=a.top)
     return obs, skipped, fits
 
 
@@ -427,27 +485,25 @@ def cmd_screen(a):
     obs = [o for o in obs if o["year"] == year]
     if not obs:
         sys.exit(f"No company could be valued in {year}. Years available: {sorted(size)}")
-    obs.sort(key=lambda o: (not o["match"], not (o["strong_ai"] and o["cheap"]), o["gap"]))
+    obs.sort(key=lambda o: (o["rank"] is None, o["rank"] or 0, o["company"]))
     with open(a.out, "w", encoding="utf-8", newline="") as h:
         w = csv.DictWriter(h, OUT, extrasaction="ignore")
         w.writeheader()
         for o in obs:
             r = {**o, "industry_name": IND_NAMES[o["industry"]], "industry_rank_pct": round(o["gap_pct"], 1)}
             w.writerow({k: round(v, 4) if isinstance(v, float) else v for k, v in r.items()})
-    n = {k: sum(o[k] for o in obs) for k in ("strong_ai", "cheap", "not_shrinking", "match")}
     lo, hi = min(o["price_date"] for o in obs), max(o["price_date"] for o in obs)
     print(f"Pricing year {year} (prices from {lo} to {hi}): {len(obs)} companies valued, "
-          f"{sum(o['ai_activity'] is not None for o in obs)} of them with AI data, {n['strong_ai']} with strong "
-          f"AI activity, {n['cheap']} cheap, {n['match']} match all three filters")
+          f"{sum(o['ai_activity'] is not None for o in obs)} of them with AI data, {sum(o['rank'] is not None for o in obs)} "
+          f"report concrete AI use and are ranked")
     print("Fit of the valuation model by industry (R2): "
           + ", ".join(f"{IND_NAMES[k[1]]} {v:.2f}" for k, v in sorted(fits.items()) if k[0] == year))
-    print("Rank: 5% means only 5% of industry peers are valued lower for their fundamentals. Model error: how far off the "
-          "model typically is.")
-    for o in obs:
-        if o["match"]:
-            print(f"  {o['company'][:34]:34} lowest {max(1, math.ceil(o['gap_pct'])):2d}% of its industry   model error "
-                  f"x{o['model_error']:.1f}{' (gap within it)' if o['within_error'] else ''}   AI activity "
-                  f"{o['ai_activity']:.1f}   sales {100 * o['growth']:+.0f}%{'   LOSS' if o['loss'] else ''}")
+    print("Scores run from 0 to 100. Value: 95 means only 5% of industry peers are valued lower for their fundamentals.\n")
+    print(f"{'rank':>4}  {'company':32}{'score':>6}{'value':>7}{'AI':>5}{'trend':>7}  concerns")
+    for o in obs[:a.top]:
+        if o["rank"]:
+            print(f"{o['rank']:>4}  {o['company'][:31]:32}{o['idea_score']:>6.0f}{o['value_score']:>7.0f}{o['ai_score']:>5.0f}"
+                  f"{o['trend_score']:>7.0f}  {o['concerns'] or '-'}")
 
 
 def market_return(index, d0, d1):
@@ -485,7 +541,7 @@ def cmd_backtest(a):
             return "AI, cheap" if o["cheap"] else "AI, not cheap"
         return "no AI, cheap" if o["cheap"] else "no AI, not cheap"
     for o in obs:
-        for g in [group(o)] + (["match"] if o["match"] else []):
+        for g in [group(o)] + (["match"] if o["match"] else []) + (["top ranked"] if o["top"] else []):
             lost[g][0] += 1
             lost[g][1] += o["ret"] is None
     obs = [o for o in obs if o["ret"] is not None]
@@ -499,8 +555,9 @@ def cmd_backtest(a):
         o["adj"] = o["ret"] - mean(peers[o["year"], o["industry"]])
         m = market_return(index, o["price_date"], o["next"]) if index else None
         o["mkt"] = o["ret"] - m if m is not None else None
-    names = ["match", "AI, cheap", "AI, not cheap", "no AI, cheap", "no AI, not cheap", "AI unknown"]
-    sets = {n: [o for o in obs if (o["match"] if n == "match" else group(o) == n)] for n in names}
+    names = ["top ranked", "match", "AI, cheap", "AI, not cheap", "no AI, cheap", "no AI, not cheap", "AI unknown"]
+    sets = {n: [o for o in obs if (o["top"] if n == "top ranked" else o["match"] if n == "match" else group(o) == n)]
+            for n in names}
     years = sorted({o["year"] for o in obs})
     res = {"pricing_years": years, "company_years": len(obs), "groups": {}, "contrasts": {}}
     print(f"{len(obs)} company-years, pricing years {years[0]} to {years[-1]}; returns are for the following year\n")
@@ -518,7 +575,7 @@ def cmd_backtest(a):
               f"{pc(v['vs_industry']):>13}{pc(v['no_return']):>12}")
     print("* no later price: acquired, delisted or missing. These are left out, which can flatter any group.\n")
     print("Contrasts, industry-adjusted. The average is over years, so one big year cannot decide it.")
-    for hi_, lo_ in (("AI, cheap", "no AI, cheap"), ("match", "no AI, cheap"), ("AI, cheap", "AI, not cheap"),
+    for hi_, lo_ in (("top ranked", "no AI, cheap"), ("AI, cheap", "no AI, cheap"), ("match", "no AI, cheap"), ("AI, cheap", "AI, not cheap"),
                      ("no AI, cheap", "no AI, not cheap")):
         d = {}
         for y in years:
@@ -556,10 +613,11 @@ def main():
         q = s.add_parser(name)
         q.add_argument("--financials", required=True)
         q.add_argument("--ai", required=True)
+        q.add_argument("--top", type=int, default=20, help="length of the list shown or tested (default 20)")
         q.add_argument("--min-activity", type=float, default=1.5,
-                       help="expected concrete Current sentences needed; 1.5 is about two clear ones (default 1.5)")
-        q.add_argument("--min-share", type=float, default=0.25, help="as a share of AI sentences (default 0.25)")
-        q.add_argument("--cheap-pct", type=float, default=30, help="cheapest X%% of the industry-year (default 30)")
+                       help="backtest filter: expected concrete Current sentences (default 1.5, about two clear ones)")
+        q.add_argument("--min-share", type=float, default=0.25, help="backtest filter: share of AI sentences (default 0.25)")
+        q.add_argument("--cheap-pct", type=float, default=30, help="backtest filter: cheapest X%% of the industry-year (default 30)")
         q.add_argument("--min-cap", type=float, default=50, help="smallest market value, $ millions (default 50)")
         q.add_argument("--min-group", type=int, default=30, help="companies needed per industry-year (default 30)")
         q.add_argument("--out", required=name == "screen")

@@ -18,7 +18,34 @@ income, a loss indicator and its interaction with income, and leverage, as in Rh
 negative book equity, market values under $50 million and prices under $1 are left out. Companies without AI data stay
 in as peers.
 
-## Backtests (December 2026)
+## Idea score (version 0.6.0)
+
+Written down before any ranking was seen, and not tuned on returns.
+
+| Part | Formula | Weight |
+|---|---|---|
+| Value | 100 minus the percentile of the valuation gap within industry and year | 40% |
+| AI | 100 x (1 - 0.5^(AI activity / 1.5)) | 40% |
+| Trend | average percentile, within industry and year, of sales growth and margin change | 20% |
+
+The score is the weighted geometric mean. The share of AI sentences that are concrete, a filter before, no longer counts.
+
+**Ranking for 2024:** 2,649 companies valued, 1,934 with AI data, 440 ranked.
+
+- **Weights matter.** Of the top 20, 15 stay with equal weights, 17 with 50/30/20, 19 with 30/50/20 (value, AI, trend) and
+  12 without the trend part. The order is a judgment, not a measurement.
+- **Labels matter little.** Relabeling 16 of the top 20 three times kept 20, 19 and 20 of them.
+- **AI evidence:** 19 of the 20 described AI in their own products or operations. Akoya Biosciences was ranked on its
+  partners' AI and should be taken out.
+- **Concerns:** 15 of the 20 lose money. The list leans toward small, loss-making software and health companies.
+
+**Not tested on returns.** The 2016 to 2024 data was already used for the tests below, and in those years 10-Ks that could
+not pass the old filters were never labeled. A fair test needs fiscal 2025 data and these settings unchanged.
+
+## Backtests of the earlier pass/fail version (December 2026)
+
+A match had strong AI activity (at least 1.5, and 25% of AI sentences), a gap in the lowest 30% of its industry, sales not
+falling, and a margin down by at most 2 points.
 
 Compustat-CRSP, pricing years 2016 to 2024, 19,384 company-years. Returns are for the following year, less the
 industry-year average.
@@ -92,7 +119,7 @@ p = 0.90; 113 company-years with strong AI activity). R&D was +0.3 points (p = 0
 productivity is +2.1 points (p = 0.06) and R&D +0.5 points (p = 0.04), but R&D was already rising before the 10-K
 (+0.7 points, p = 0.02). The interval is wide, so a modest effect is neither shown nor ruled out.
 
-## Check of the 2024 matches
+## Check of the 2024 matches (earlier version)
 
 The screen gives 21 matches for 2024.
 

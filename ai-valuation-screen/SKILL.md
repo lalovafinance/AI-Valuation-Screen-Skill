@@ -1,27 +1,25 @@
 ---
 name: ai-valuation-screen
-description: Finds U.S. companies that report concrete AI use in their 10-Ks and shows how each is valued against industry peers, with a one-page evidence review of any company. A research and description tool; its own tests found no link to later stock returns. Use when the user asks which companies really use AI, how AI users are valued against peers, to compare a company's valuation with its AI activity, to find undervalued or cheap companies based on AI use (answer with the comparison and its limits), to turn AI disclosure labels into company data, or to backtest the screen. Needs annual financials the user supplies (Compustat-style columns) and labels from the ai-disclosure-classifier skill. Do not use to label sentences (use ai-disclosure-classifier), to value one company with a DCF, or to give buy or sell advice.
+description: Ranks U.S. companies as research ideas by combining a low valuation against industry peers, concrete AI use reported in the 10-K, and sales and margin trend into one score, with a one-page evidence review of any company. The ranking gives companies worth studying, not proven bargains; tests of an earlier version found no link to later stock returns. Use when the user asks to find undervalued or cheap companies based on AI use, wants a ranked list of AI companies to research, asks why a company ranks where it does, wants to compare AI users with their peers on valuation, to turn AI disclosure labels into company data, or to backtest the ranking. Needs annual financials the user supplies (Compustat-style columns) and labels from the ai-disclosure-classifier skill. Do not use to label sentences (use ai-disclosure-classifier), to value one company with a DCF, or to give buy or sell advice.
 license: MIT
 compatibility: Needs Python 3.9 or later, no packages. The user supplies financial data; none is included.
 metadata:
-  version: 0.5.0
+  version: 0.6.0
 ---
 
 # AI Valuation Screen
 
-Finds companies that report concrete AI use today and shows how the market values them against industry peers of
-similar size and fundamentals. It describes; it does not predict. Use it to choose companies to study, to compare AI
-users with their peers, and to gather the evidence for one company.
+Ranks companies that are valued low against industry peers, report concrete AI use, and are not in decline. The result is
+a list of research ideas, best first, with the evidence and the concerns for each.
 
 ## Critical rules
 
-1. **Make no prediction.** Tests on 2016 to 2024 data (`references/method.md`) did not show that companies matching the
-   filters earn higher returns, or that AI use leads to higher R&D or productivity. Say this in one or two sentences
-   whenever you present a list. If the user asks for undervalued companies, say first that the screen cannot identify
-   them, then offer the comparison. Change this only if the user's own backtest, with rules fixed in advance, says
-   something else.
-2. **"Low relative to peers" is what the screen measures.** Write that, not "undervalued" as a fact. The gap can mean
-   mispricing, or something the model does not see.
+1. **Offer ideas, not findings.** The score has not been tested against returns. Tests of an earlier pass/fail version on
+   2016 to 2024 data (`references/method.md`) did not show that such companies earn higher returns. Say this in one or
+   two sentences whenever you present a list. Change this only if the user's own backtest, with rules fixed in advance,
+   says something else.
+2. **Never state that a company is undervalued.** Write "valued low against its peers". A low value can mean mispricing,
+   or something the model does not see.
 3. **No personal investment advice.** Do not say buy, sell or how much to hold. If asked, explain that you are not a
    licensed adviser and offer the evidence for and against instead.
 4. **Always state the price date.** If prices are more than three months old, say the list is historical.
@@ -34,9 +32,9 @@ users with their peers, and to gather the evidence for one company.
 
 | The request | Do |
 |---|---|
-| Find or compare companies | Steps 1 to 4 |
+| Find, rank or compare companies | Steps 1 to 4 |
 | "Does this work?" or a new setting | Step 1, then Backtest |
-| One company | Steps 1 to 3, then its review only, whether or not it matches the filters |
+| One company | Steps 1 to 3, then its review only, with its rank and scores |
 
 ## Step 1: Prepare the inputs
 
@@ -56,48 +54,45 @@ they can fill the same columns, but tell them the measure is cruder and call it 
 **Prices.** By default the price is the first fiscal year-end after the 10-K was filed. For a current list, ask the
 user for a file with `cik, price_date, market_cap` ($ millions) covering the peers too, at least 30 per industry.
 
-## Step 2: Run the screen
+## Step 2: Rank the companies
 
-`python scripts/valuation_screen.py screen --financials financials.csv --ai ai_activity.csv --out screen.csv`
+`python scripts/valuation_screen.py screen --financials financials.csv --ai ai_activity.csv --out ranked.csv`
 
-Add `--prices prices.csv` or `--year YYYY` if needed. The output lists every company valued. A company is a
-**match** when all three filters hold:
+Add `--prices prices.csv`, `--year YYYY` or `--top N` if needed. The output lists every company valued, ranked ones first.
 
-| Filter | Default |
-|---|---|
-| **Strong AI activity** | AI activity of at least 1.5, which is about two clear concrete Current sentences (each counts for its probability, about 0.9), and at least 25% of its AI sentences |
-| **Low value** | valuation gap in the lowest 30% of its industry and year |
-| **Not shrinking** | sales did not fall, and operating margin fell by no more than 2 points; the company may still lose money |
+| Part | Weight | Meaning |
+|---|---|---|
+| **Value** | 40% | 95 means only 5% of industry peers are valued lower for their fundamentals |
+| **AI** | 40% | 0 without concrete current AI use, 50 at an AI activity of 1.5, 75 at 3, near 100 above 10 |
+| **Trend** | 20% | place among industry peers in sales growth and margin change |
 
-Do not loosen the settings just because the list is short or empty. Report it as it is.
+The parts are multiplied (a weighted geometric mean), so a strong part cannot fully make up for a weak one. A company
+with no concrete AI use, no AI data or no prior year is not ranked. Do not change the weights to get a preferred list.
 
-## Step 3: Check the list before showing it
+## Step 3: Check the top of the list before showing it
 
-For each match:
+The `concerns` column flags problems but does not lower the score. For each company you show:
 
-- **Extreme rank** (lowest 5% of its industry): look for a cause such as a pending deal, a spin-off, a
-  share-count error or heavy cash burn. Flag it.
-- **Extreme growth** (sales up more than 100%): usually a tiny base or an acquisition. Flag it.
-- **Rough value** (`within_error` is True): the gap is no larger than the model's typical error. Say "somewhat low", not
-  "low".
-- **Loss** (`loss` is True): always flag it.
+- **Extremely low value:** look for a cause such as a pending deal, a spin-off, a share-count error or heavy cash burn.
+- **Low value within model error:** say "somewhat low", not "low".
+- **Loses money, sales fell, sales more than doubled:** always pass these on. Doubled sales usually mean a tiny base or
+  an acquisition.
 - **AI evidence:** read the sentences labeled Current and concrete. Check that the AI is the company's own and not a
-  partner's or supplier's; if it is not, say the company should not count as a match. Say so if they describe a minor
-  tool, or if it is close to a cutoff (AI activity below 2, or a share near 25%), because another labeling run could
-  drop the company.
+  partner's or supplier's; if it is not, take the company out of the list and say so. Say so if they describe a minor
+  tool.
 - **Industry fit:** Fama-French groups are broad. Say if the peers are a poor match.
 
 ## Step 4: Present it
 
-Start with the price date, how many companies were valued, how many had AI data and how many matched.
-Call them "matches", not picks or bargains. Then a
-table: company, market value, rank in its industry ("lowest 5%"), AI activity, sales growth, flags including losses.
-State the model error once, for example "the model is typically off by a factor of 2.9 for software". Do not give an
-expected value or a percentage below it. Then the rule 1 statement.
+Start with the price date, how many companies were valued, how many had AI data and how many were ranked.
+Then a table: rank, company, idea score, value, AI and trend scores, concerns. Show 10 to 20 companies. Under it, name any you
+took out and why. State the model error once, for example "the model is typically off by a factor of 2.9 for software". Do
+not give an expected value or a percentage below it. Do not read much into small differences: places a few points apart
+are the same for practical purposes. Then the rule 1 statement.
 
 For each company the user wants reviewed, write one page:
 
-1. **Valuation:** market value, rank in its industry, model error, price date.
+1. **Scores:** rank, idea score and its three parts, market value, model error, price date.
 2. **AI evidence:** two or three short quotes from the 10-K, with the item they come from.
 3. **Fundamentals:** sales growth, margin and its change, and whether it makes a loss.
 4. **Why the market may be right:** the most important section. Give the two or three strongest reasons, such as
@@ -108,8 +103,9 @@ For each company the user wants reviewed, write one page:
 
 `python scripts/valuation_screen.py backtest --financials financials.csv --ai ai_activity.csv --market index.csv --out backtest.json`
 
-The key line is **match minus "no AI, cheap"**: does AI activity add anything beyond being cheap? Report its average,
-t-statistic and number of years. The script prints the t-statistic needed at the 5% level, which is about 3 with four
+The key line is **top ranked minus "no AI, cheap"**: does the ranking add anything beyond being cheap? Every 10-K with an AI
+sentence outside Item 1A needs labels, or past years are ranked on incomplete data. `match` is the earlier pass/fail
+version. Report the average, t-statistic and number of years. The script prints the t-statistic needed at the 5% level, which is about 3 with four
 or five years; anything smaller is no evidence. Do not try settings until one works; if several were
 tried, report all of them. With fewer than five companies per group in a year, that year is not counted; if no year
 counts, say the sample is too small.

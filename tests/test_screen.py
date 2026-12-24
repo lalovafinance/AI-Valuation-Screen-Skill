@@ -31,6 +31,7 @@ def make(d, bonus):
             w = csv.DictWriter(h, rows[0]); w.writeheader(); w.writerows(rows)
 
 # least squares, dates, industries
+assert v.percentiles([3, None, 1, 3]) == [100 * 2 / 3, None, 100 / 6, 100 * 2 / 3]
 b = v.ols([[1, x, x * x % 7] for x in range(30)], [2 + 3 * x - .5 * (x * x % 7) for x in range(30)])
 assert all(abs(p - q) < 1e-4 for p, q in zip(b, (2, 3, -.5))), b
 assert str(v.to_date("43982")) == "2020-05-31" == str(v.to_date("5/31/2020")) == str(v.to_date("2020-05-31"))
@@ -43,10 +44,11 @@ with tempfile.TemporaryDirectory() as t:
         r = json.load(open(d / "r.json"))
         assert abs(r["contrasts"]["AI, cheap minus AI, not cheap"]["mean"] - bonus) < .002, out
         assert r["groups"]["AI unknown"]["n"] == 50 * len(r["pricing_years"])
-    run("screen", "--financials", d / "fin.csv", "--ai", d / "ai.csv", "--cheap-pct", 10, "--out", d / "s.csv")
+    run("screen", "--financials", d / "fin.csv", "--ai", d / "ai.csv", "--out", d / "s.csv")
     s = list(csv.DictReader(open(d / "s.csv")))
-    assert {x["company"] for x in s if x["match"] == "True"} == {f"Firm {i}" for i in range(20)}
-    assert all(x["match"] == "False" for x in s if not x["ai_activity"])
+    assert {x["company"] for x in s[:20]} == {f"Firm {i}" for i in range(20)} and [x["rank"] for x in s[:3]] == ["1", "2", "3"]
+    assert sum(x["rank"] != "" for x in s) == 40 and all(x["idea_score"] in ("", "0.0") for x in s if not x["rank"])   # no AI use or no data: not ranked
+    x = s[0]; assert abs(float(x["idea_score"]) - float(x["value_score"]) ** .4 * float(x["ai_score"]) ** .4 * float(x["trend_score"]) ** .2) < .01
     # a 10-K filed after the price date must not be used
     a = list(csv.DictReader(open(d / "ai.csv")))
     for x in a: x["filing_date"] = f"{int(x['report_date'][:4]) + 2}-02-20"
@@ -56,7 +58,7 @@ with tempfile.TemporaryDirectory() as t:
     # user prices
     with open(d / "p.csv", "w") as h:
         h.write("cik,price_date,market_cap\n" + "".join(f"{x['cik']},2024-06-28,{float(x['csho']) * float(x['prcc_f'])}\n" for x in csv.DictReader(open(d / "fin.csv")) if x["fyear"] == "2023"))
-    assert "20 match all three filters" in run("screen", "--financials", d / "fin.csv", "--ai", d / "ai.csv", "--cheap-pct", 10, "--prices", d / "p.csv", "--out", d / "s3.csv")
+    assert "40 report concrete AI use" in run("screen", "--financials", d / "fin.csv", "--ai", d / "ai.csv", "--prices", d / "p.csv", "--out", d / "s3.csv")
     # classifier output
     pr = lambda c: {k: float(k == c) for k in ("Current", "Plan", "Demand", "Risk", "Generic", "NotAI")}
     L = [("a", "Current", True), ("b", "Current", False), ("c", "Current", True), ("d", "Risk", True), ("e", "NotAI", False)]
@@ -74,5 +76,5 @@ with tempfile.TemporaryDirectory() as t:
     run("add-labels", d / "l2.jsonl", "--records", d / "r2.jsonl", "--cik", 8, "--report-date", "2023-12-31", "--filing-date", "2024-02-20", "--out", d / "a2.csv")
     x = list(csv.DictReader(open(d / "a2.csv")))[0]; assert float(x["ai_activity"]) == 2 and x["ai_sentences"] == "2", x
     # rank, model error and loss flag are reported
-    assert all(1 <= float(x["model_error"]) < 3 and x["loss"] == "False" for x in s) and max(float(x["industry_rank_pct"]) for x in s if x["match"] == "True") <= 10
+    assert all(1 <= float(x["model_error"]) < 3 and x["loss"] == "False" for x in s) and max(float(x["industry_rank_pct"]) for x in s[:20]) <= 10.1
 print("all checks passed")
