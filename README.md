@@ -73,7 +73,7 @@ Run `add-labels` once for each 10-K. A fourth command, `backtest`, checks how pa
 
 ## What the tests found
 
-**The ranking, for 2024.** Of 2,649 companies valued, 440 reported concrete AI use and were ranked.
+For 2024, of 2,649 companies valued, 440 reported concrete AI use and were ranked.
 
 | Question | Result |
 |---|---|
@@ -81,17 +81,7 @@ Run `add-labels` once for each 10-K. A fourth command, `backtest`, checks how pa
 | Does it change with other weights? | Yes: 15 to 19 stayed with three other sets of weights, and 12 without the trend part |
 | Is the AI really the company's own? | For 19 of the 20; one was ranked on its partners' AI |
 
-**An earlier version**, which used pass/fail filters, was tested on 10-Ks and returns from past years:
-
-| Question | Result |
-|---|---|
-| Do low-valued companies with real AI use earn higher returns than other low-valued companies? | Not shown; on average they earned less |
-| Does real AI use lead to faster productivity growth? | Not shown; early signs did not hold up in a fresh sample |
-| Does real AI use lead to more R&D? | Not shown; R&D was already rising before the 10-K |
-
-The rules for these tests were set before the results were seen. Two later corrections to how AI activity is counted
-changed the return figures but not the conclusion. The samples are small, so modest effects are not ruled out. Details
-are in [`method.md`](ai-valuation-screen/references/method.md).
+Details are in [`method.md`](ai-valuation-screen/references/method.md).
 
 ## Limits
 
