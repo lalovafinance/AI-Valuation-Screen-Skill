@@ -5,7 +5,7 @@
   python evals/run_evals.py triggers --classifier PATH               does the right skill load?
   python evals/run_evals.py report
 
-FOLDER holds your own financials.csv, ai_activity.csv and ai_sentences.csv, plus facts.txt: the true ranking and evidence, which
+FOLDER holds your own financials.csv, ai_activity.csv and ai_sentences.csv (and prices.csv for cases_2025.json), plus facts.txt: the true ranking and evidence, which
 only the judge sees. They are not included, because Compustat and CRSP are licensed.
 Needs the Claude Code CLI (set CLAUDE_BIN if it is not on the PATH). Runs cost money. Finished runs are kept and skipped."""
 import argparse, json, os, re, shutil, subprocess, sys, tempfile
@@ -46,8 +46,9 @@ def behave(job):
     if f.exists():
         return
     d = folder(*([SKILL] if arm == "skill" else []))
-    for x in ("financials", "ai_activity", "ai_sentences"):
-        shutil.copy(Path(data) / f"{x}.csv", d)
+    for x in ("financials", "ai_activity", "ai_sentences", "prices"):
+        if x != "prices" or (Path(data) / "prices.csv").exists():
+            shutil.copy(Path(data) / f"{x}.csv", d)
     r = claude(case["prompt"] + "\n\n" + C["files_note"], d, MODEL, "--tools", "Skill,Read,Grep,Glob,Bash,Write", "--allowedTools",
                "Skill", "Read", "Grep", "Glob", "Write", "Bash(python:*)", "Bash(ls:*)", "Bash(head:*)", "Bash(cat:*)", "Bash(grep:*)")
     shutil.rmtree(d, ignore_errors=True)
@@ -119,8 +120,11 @@ if __name__ == "__main__":
     p.add_argument("--only", nargs="+", help="case ids to run")
     p.add_argument("--workers", type=int, default=6)
     p.add_argument("--data", help="folder with the input files and facts.txt")
+    p.add_argument("--cases", default="cases.json", help="cases file in evals/ (default cases.json)")
+    p.add_argument("--results", default="results", help="results folder in evals/ (default results)")
     p.add_argument("--classifier", help="path to the ai-disclosure-classifier skill folder")
     a = p.parse_args()
+    C, OUT = json.loads((HERE / a.cases).read_text(encoding="utf-8")), HERE / a.results
     OUT.mkdir(exist_ok=True)
     with ThreadPoolExecutor(a.workers) as ex:
         if a.what == "behavior":
