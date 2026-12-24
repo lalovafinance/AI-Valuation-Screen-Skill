@@ -83,6 +83,9 @@ For 2024, of 2,649 companies valued, 440 reported concrete AI use and were ranke
 
 Details are in [`method.md`](ai-valuation-screen/references/method.md).
 
+**The 2026 ranking:** at prices of December 23, 2026, 1,556 companies were valued and 305 were ranked. The top 20, how it was
+made and its limits are in [`rankings/RANKING_2026.md`](rankings/RANKING_2026.md).
+
 **Does Claude follow the skill?** Sonnet 5.5 answered six requests on real companies, three times each, with and without
 the skill:
 
@@ -115,6 +118,8 @@ ai-valuation-screen/             the skill (this folder is what you install)
     data.md                      input files and columns
   scripts/
     valuation_screen.py          prepare, add-labels, screen and backtest
+rankings/
+  RANKING_2026.md               top 20 at December 2026 prices
 evals/
   RESULTS.md                     how Claude answers with and without the skill
   cases.json                     requests and pass criteria
