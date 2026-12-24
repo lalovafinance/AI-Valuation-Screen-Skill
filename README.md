@@ -12,8 +12,7 @@ reads the AI sentences in a 10-K and separates real, current AI use from plans, 
 **The list says which companies to study first. It does not show that any of them is undervalued, and nothing in it is
 investment advice.**
 
-**Status:** version 0.6.2, a prototype. In a backtest on 2016 to 2024 data, the top-ranked companies did no better than other
-low-valued companies.
+**Status:** version 0.6.2, a prototype. It has not been shown to find undervalued companies or predict returns.
 
 ## How the score works
 
@@ -70,7 +69,7 @@ python scripts/valuation_screen.py add-labels labels.jsonl --records records.jso
 python scripts/valuation_screen.py screen --financials financials.csv --ai ai_activity.csv --sentences ai_sentences.csv --out ranked.csv
 ```
 
-Run `add-labels` once for each 10-K. A fourth command, `backtest`, checks how past top-ranked companies did the following year.
+Run `add-labels` once for each 10-K.
 
 ## What the tests found
 
@@ -81,7 +80,6 @@ For 2024, of 2,649 companies valued, 440 reported concrete AI use and were ranke
 | Does the top 20 change if the sentences are labeled again? | Hardly: 19 or 20 stayed in each of three runs (16 of the 20 were relabeled) |
 | Does it change with other weights? | Yes: 15 to 19 stayed with three other sets of weights, and 12 without the trend part |
 | Is the AI really the company's own? | For 19 of the 20; one was ranked on its partners' AI |
-| Do top-ranked companies earn higher returns than other low-valued companies? | No sign of it: -0.2% a year on average, 2016 to 2024 |
 
 Details are in [`method.md`](ai-valuation-screen/references/method.md).
 
@@ -113,7 +111,7 @@ what went wrong and what was fixed since are in [`evals/RESULTS.md`](evals/RESUL
 ai-valuation-screen/             the skill (this folder is what you install)
   SKILL.md                       instructions
   references/
-    method.md                    valuation model, score, tests and limits
+    method.md                    valuation model, score, ranking checks and limits
     data.md                      input files and columns
   scripts/
     valuation_screen.py          prepare, add-labels, screen and backtest

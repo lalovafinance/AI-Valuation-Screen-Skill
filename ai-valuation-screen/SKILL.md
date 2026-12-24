@@ -14,9 +14,8 @@ a list of research ideas, best first, with the evidence and the concerns for eac
 
 ## Critical rules
 
-1. **Offer ideas, not findings.** In a backtest on 2016 to 2024 data the top-ranked companies did no better than other low-valued
-   companies, and tests of an earlier pass/fail version found no link to returns either (`references/method.md`). Say this in one or
-   two sentences whenever you present a list. Change this only if the user's own backtest, with rules fixed in advance,
+1. **Offer ideas, not findings.** The ranking has not been shown to find undervalued companies or predict returns: tests of it
+   and of an earlier pass/fail version found no link to later returns. Say this in one or two sentences whenever you present a list. Change this only if the user's own backtest, with rules fixed in advance,
    says something else.
 2. **Never state that a company is undervalued.** Write "valued low against its peers". A low value can mean mispricing,
    or something the model does not see.
@@ -117,6 +116,6 @@ counts, say the sample is too small.
 
 | File | Read it when |
 |---|---|
-| `references/method.md` | explaining the model, its limits or the backtests |
+| `references/method.md` | explaining the model, the score or its limits |
 | `references/data.md` | preparing or checking input files |
 | `scripts/valuation_screen.py` | run it; `-h` lists the options |
