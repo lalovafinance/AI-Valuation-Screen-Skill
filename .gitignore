@@ -1,0 +1,6 @@
+__pycache__/
+# licensed or private data: never commit
+*.csv
+*.xlsx
+*.dta
+*.jsonl

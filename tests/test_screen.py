@@ -1,0 +1,69 @@
+"""Run: python tests/test_screen.py   Made-up companies with a known answer; no licensed data."""
+import csv, json, math, random, subprocess, sys, tempfile
+from pathlib import Path
+S = Path(__file__).parent.parent / "ai-valuation-screen/scripts/valuation_screen.py"
+sys.path.insert(0, str(S.parent)); sys.dont_write_bytecode = True
+import valuation_screen as v
+
+def run(*a, ok=True):
+    r = subprocess.run([sys.executable, "-B", str(S), *map(str, a)], capture_output=True, text=True, encoding="utf-8")
+    assert (r.returncode == 0) == ok, r.stdout + r.stderr
+    return r.stdout + r.stderr
+
+def make(d, bonus):
+    """200 software companies, 2015-2023. The first 40 have AI; 20 of those are priced at half their normal value."""
+    rnd = random.Random(1); fin, ai = [], []
+    for i in range(200):
+        size = rnd.uniform(5, 8); price = None
+        for y in range(2015, 2024):
+            book = math.exp(size + 0.05 * (y - 2015)); cheap = i < 20
+            cap = 2 * book * math.exp(rnd.gauss(0, 0.05)) * (0.5 if cheap else 1)
+            new = cap / 100
+            if price is not None and cheap: new = price * (1.05 + bonus)
+            elif price is not None: new = price * 1.05
+            price = new
+            fin.append(dict(gvkey=i + 1, cik=1000 + i, tic=f"T{i}", conm=f"Firm {i}", datadate=f"{y}-12-31", fyear=y, sic=7372,
+                at=2 * book, ceq=book, sale=book, oibdp=.2 * book, ib=.1 * book, xrd=.1 * book, dltt=.1 * book, dlc=0,
+                csho=cap / new, prcc_f=new, ajex=1, dvpsx_f=0))
+            if i < 150: ai.append(dict(cik=1000 + i, report_date=f"{y}-12-31", filing_date=f"{y + 1}-02-20", ai_activity=5 if i < 40 else 0, ai_sentences=8 if i < 40 else 1))
+    for n, rows in (("fin", fin), ("ai", ai)):
+        with open(d / f"{n}.csv", "w", newline="") as h:
+            w = csv.DictWriter(h, rows[0]); w.writeheader(); w.writerows(rows)
+
+# least squares, dates, industries
+b = v.ols([[1, x, x * x % 7] for x in range(30)], [2 + 3 * x - .5 * (x * x % 7) for x in range(30)])
+assert all(abs(p - q) < 1e-4 for p, q in zip(b, (2, 3, -.5))), b
+assert str(v.to_date("43982")) == "2020-05-31" == str(v.to_date("5/31/2020")) == str(v.to_date("2020-05-31"))
+assert [v.industry(x) for x in ("7372", "2834", "6020", "4911", "3711")] == [6, 10, 11, 8, 2]
+with tempfile.TemporaryDirectory() as t:
+    d = Path(t)
+    for bonus in (0, .10):
+        make(d, bonus)
+        out = run("backtest", "--financials", d / "fin.csv", "--ai", d / "ai.csv", "--cheap-pct", 10, "--out", d / "r.json")
+        r = json.load(open(d / "r.json"))
+        assert abs(r["contrasts"]["AI, cheap minus AI, not cheap"]["mean"] - bonus) < .002, out
+        assert r["groups"]["AI unknown"]["n"] == 50 * len(r["pricing_years"])
+    run("screen", "--financials", d / "fin.csv", "--ai", d / "ai.csv", "--cheap-pct", 10, "--out", d / "s.csv")
+    s = list(csv.DictReader(open(d / "s.csv")))
+    assert {x["company"] for x in s if x["match"] == "True"} == {f"Firm {i}" for i in range(20)}
+    assert all(x["match"] == "False" for x in s if not x["ai_activity"])
+    # a 10-K filed after the price date must not be used
+    a = list(csv.DictReader(open(d / "ai.csv")))
+    for x in a: x["filing_date"] = f"{int(x['report_date'][:4]) + 2}-02-20"
+    with open(d / "late.csv", "w", newline="") as h: w = csv.DictWriter(h, a[0]); w.writeheader(); w.writerows(a)
+    run("screen", "--financials", d / "fin.csv", "--ai", d / "late.csv", "--out", d / "s2.csv")
+    assert not any(x["ai_activity"] for x in csv.DictReader(open(d / "s2.csv")))
+    # user prices
+    with open(d / "p.csv", "w") as h:
+        h.write("cik,price_date,market_cap\n" + "".join(f"{x['cik']},2024-06-28,{float(x['csho']) * float(x['prcc_f'])}\n" for x in csv.DictReader(open(d / "fin.csv")) if x["fyear"] == "2023"))
+    assert "20 match all three filters" in run("screen", "--financials", d / "fin.csv", "--ai", d / "ai.csv", "--cheap-pct", 10, "--prices", d / "p.csv", "--out", d / "s3.csv")
+    # classifier output
+    pr = lambda c: {k: float(k == c) for k in ("Current", "Plan", "Demand", "Risk", "Generic", "NotAI")}
+    L = [("a", "Current", True), ("b", "Current", False), ("c", "Current", True), ("d", "Risk", True), ("e", "NotAI", False)]
+    (d / "l.jsonl").write_text("\n".join(json.dumps(dict(id=i, label=c, concrete=k, probs=pr(c))) for i, c, k in L))
+    (d / "m.jsonl").write_text("\n".join(json.dumps(dict(id=i, item="1A" if i == "c" else "1")) for i, _, _ in L))
+    base = ["add-labels", d / "l.jsonl", "--cik", 9, "--report-date", "2023-12-31", "--filing-date", "2024-02-20", "--out", d / "act.csv"]
+    run(*base, "--meta", d / "m.jsonl"); run(*base, "--meta", d / "m.jsonl")
+    x = list(csv.DictReader(open(d / "act.csv"))); assert len(x) == 1 and float(x[0]["ai_activity"]) == 1 and x[0]["ai_sentences"] == "4", x
+    (d / "m.jsonl").write_text((d / "m.jsonl").read_text() + '\n{"id": "z", "item": "1"}'); assert "no label" in run(*base, "--meta", d / "m.jsonl", ok=False)
+print("all checks passed")
