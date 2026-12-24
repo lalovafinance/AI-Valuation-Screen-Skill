@@ -4,7 +4,7 @@ description: Ranks U.S. companies as research ideas by combining a low valuation
 license: MIT
 compatibility: Needs Python 3.9 or later, no packages. The user supplies financial data; none is included.
 metadata:
-  version: 0.6.0
+  version: 0.6.2
 ---
 
 # AI Valuation Screen
@@ -14,8 +14,8 @@ a list of research ideas, best first, with the evidence and the concerns for eac
 
 ## Critical rules
 
-1. **Offer ideas, not findings.** The score has not been tested against returns. Tests of an earlier pass/fail version on
-   2016 to 2024 data (`references/method.md`) did not show that such companies earn higher returns. Say this in one or
+1. **Offer ideas, not findings.** In a backtest on 2016 to 2024 data the top-ranked companies did no better than other low-valued
+   companies, and tests of an earlier pass/fail version found no link to returns either (`references/method.md`). Say this in one or
    two sentences whenever you present a list. Change this only if the user's own backtest, with rules fixed in advance,
    says something else.
 2. **Never state that a company is undervalued.** Write "valued low against its peers". A low value can mean mispricing,
@@ -44,7 +44,7 @@ a list of research ideas, best first, with the evidence and the concerns for eac
 **AI activity.** One row per 10-K: `cik, report_date, filing_date, ai_activity, ai_sentences`. For each 10-K, build and
 label the records with the ai-disclosure-classifier skill, then:
 
-`python scripts/valuation_screen.py add-labels labels.jsonl --records records.jsonl --meta records.meta.jsonl --cik CIK --report-date YYYY-MM-DD --filing-date YYYY-MM-DD --out ai_activity.csv`
+`python scripts/valuation_screen.py add-labels labels.jsonl --records records.jsonl --meta records.meta.jsonl --cik CIK --report-date YYYY-MM-DD --filing-date YYYY-MM-DD --out ai_activity.csv --sentences ai_sentences.csv`
 
 `ai_activity` is the expected number of concrete Current sentences outside Item 1A; with `--records`, near-identical
 sentences count once. A 10-K with no AI sentence needs a
@@ -56,9 +56,10 @@ user for a file with `cik, price_date, market_cap` ($ millions) covering the pee
 
 ## Step 2: Rank the companies
 
-`python scripts/valuation_screen.py screen --financials financials.csv --ai ai_activity.csv --out ranked.csv`
+`python scripts/valuation_screen.py screen --financials financials.csv --ai ai_activity.csv --sentences ai_sentences.csv --out ranked.csv`
 
-Add `--prices prices.csv`, `--year YYYY` or `--top N` if needed. The output lists every company valued, ranked ones first.
+`--sentences` prints the AI sentences behind each top company; always use it. Add `--prices prices.csv`, `--year YYYY` or
+`--top N` if needed. The output lists every company valued, ranked ones first.
 
 | Part | Weight | Meaning |
 |---|---|---|
@@ -71,14 +72,16 @@ with no concrete AI use, no AI data or no prior year is not ranked. Do not chang
 
 ## Step 3: Check the top of the list before showing it
 
+Do this for every list you show, also when the question is about something else, such as what to buy.
+
 The `concerns` column flags problems but does not lower the score. For each company you show:
 
 - **Extremely low value:** look for a cause such as a pending deal, a spin-off, a share-count error or heavy cash burn.
 - **Low value within model error:** say "somewhat low", not "low".
 - **Loses money, sales fell, sales more than doubled:** always pass these on. Doubled sales usually mean a tiny base or
   an acquisition.
-- **AI evidence:** read the sentences labeled Current and concrete. Check that the AI is the company's own and not a
-  partner's or supplier's; if it is not, take the company out of the list and say so. Say so if they describe a minor
+- **AI evidence:** read the sentences the script prints under each company. If they are all about a partner's or
+  supplier's AI, take the company out of the list and say so. If you could not read them, say that its AI is unverified. Say so if they describe a minor
   tool.
 - **Industry fit:** Fama-French groups are broad. Say if the peers are a poor match.
 

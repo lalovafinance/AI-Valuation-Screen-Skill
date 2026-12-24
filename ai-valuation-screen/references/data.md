@@ -31,6 +31,11 @@ date, the primary share class is kept. Missing R&D and missing debt are treated 
 
 `add-labels` writes these rows from classifier output. With `--meta` it also stops if any record has no label.
 
+## AI sentences, for the evidence check
+
+`cik, filing_date, label, concrete, sentence`: the labeled sentences outside Item 1A. `add-labels` writes them with
+`--records` and `--sentences`, and `screen --sentences` prints them under each top company.
+
 ## Prices, for a current screen
 
 `cik, price_date, market_cap` with market value in $ millions. Only each company's latest fiscal year is used, and a

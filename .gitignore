@@ -4,3 +4,5 @@ __pycache__/
 *.xlsx
 *.dta
 *.jsonl
+# raw eval answers
+evals/results/

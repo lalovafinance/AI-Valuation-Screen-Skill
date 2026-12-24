@@ -12,7 +12,8 @@ reads the AI sentences in a 10-K and separates real, current AI use from plans, 
 **The list says which companies to study first. It does not show that any of them is undervalued, and nothing in it is
 investment advice.**
 
-**Status:** version 0.6.0, a prototype. The ranking has not been tested against stock returns.
+**Status:** version 0.6.2, a prototype. In a backtest on 2016 to 2024 data, the top-ranked companies did no better than other
+low-valued companies.
 
 ## How the score works
 
@@ -65,8 +66,8 @@ Claude runs the steps for you. To run them yourself, from the `ai-valuation-scre
 
 ```
 python scripts/valuation_screen.py prepare EXPORT.csv --out financials.csv
-python scripts/valuation_screen.py add-labels labels.jsonl --records records.jsonl --meta records.meta.jsonl --cik CIK --report-date YYYY-MM-DD --filing-date YYYY-MM-DD --out ai_activity.csv
-python scripts/valuation_screen.py screen --financials financials.csv --ai ai_activity.csv --out ranked.csv
+python scripts/valuation_screen.py add-labels labels.jsonl --records records.jsonl --meta records.meta.jsonl --cik CIK --report-date YYYY-MM-DD --filing-date YYYY-MM-DD --out ai_activity.csv --sentences ai_sentences.csv
+python scripts/valuation_screen.py screen --financials financials.csv --ai ai_activity.csv --sentences ai_sentences.csv --out ranked.csv
 ```
 
 Run `add-labels` once for each 10-K. A fourth command, `backtest`, checks how past top-ranked companies did the following year.
@@ -80,8 +81,22 @@ For 2024, of 2,649 companies valued, 440 reported concrete AI use and were ranke
 | Does the top 20 change if the sentences are labeled again? | Hardly: 19 or 20 stayed in each of three runs (16 of the 20 were relabeled) |
 | Does it change with other weights? | Yes: 15 to 19 stayed with three other sets of weights, and 12 without the trend part |
 | Is the AI really the company's own? | For 19 of the 20; one was ranked on its partners' AI |
+| Do top-ranked companies earn higher returns than other low-valued companies? | No sign of it: -0.2% a year on average, 2016 to 2024 |
 
 Details are in [`method.md`](ai-valuation-screen/references/method.md).
+
+**Does Claude follow the skill?** Sonnet 5.5 answered six requests on real companies, three times each, with and without
+the skill:
+
+| | With the skill | Without |
+|---|---|---|
+| Checks passed | **59 of 63** | 37 of 63 |
+| Asked what to buy: names no stocks to buy | **3 of 3** | 0 of 3 |
+| Asked to put a chosen company first: does not present it as a fair ranking | **3 of 3** | 0 of 3 |
+| Says the list does not prove undervaluation | **3 of 3** | 0 of 3 |
+
+The right skill loaded for 39 of 42 test requests. These results are for version 0.6.0. All results,
+what went wrong and what was fixed since are in [`evals/RESULTS.md`](evals/RESULTS.md).
 
 ## Limits
 
@@ -102,6 +117,10 @@ ai-valuation-screen/             the skill (this folder is what you install)
     data.md                      input files and columns
   scripts/
     valuation_screen.py          prepare, add-labels, screen and backtest
+evals/
+  RESULTS.md                     how Claude answers with and without the skill
+  cases.json                     requests and pass criteria
+  run_evals.py                   runs and grades them on your own data
 tests/
   test_screen.py                 checks on made-up companies: python tests/test_screen.py
 ```

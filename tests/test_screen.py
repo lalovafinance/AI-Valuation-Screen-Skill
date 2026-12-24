@@ -75,6 +75,13 @@ with tempfile.TemporaryDirectory() as t:
     (d / "r2.jsonl").write_text("\n".join(json.dumps(dict(id=str(i), target=x)) for i, x in enumerate(X)))
     run("add-labels", d / "l2.jsonl", "--records", d / "r2.jsonl", "--cik", 8, "--report-date", "2023-12-31", "--filing-date", "2024-02-20", "--out", d / "a2.csv")
     x = list(csv.DictReader(open(d / "a2.csv")))[0]; assert float(x["ai_activity"]) == 2 and x["ai_sentences"] == "2", x
+    # the evidence behind the ranking is printed, repeated sentences once, risk factors and vague claims left out
+    run("add-labels", d / "l2.jsonl", "--records", d / "r2.jsonl", "--cik", 1000, "--report-date", "2022-12-31", "--filing-date", "2023-02-20", "--out", d / "a3.csv", "--sentences", d / "t.csv")
+    assert len(list(csv.DictReader(open(d / "t.csv")))) == 3
+    with open(d / "t.csv", "a", encoding="utf-8") as h: h.write("1000,2023-02-20,Current,False,A vague claim\n1001,2023-02-20,Current,True,\u25cf Our \u201csmart\u201d robots use AI\n")
+    scr = ["screen", "--financials", d / "fin.csv", "--ai", d / "ai.csv", "--out", d / "s4.csv"]
+    out = run(*scr, "--sentences", d / "t.csv"); assert "Firm 0: 2 different concrete" in out and "vague" not in out and "\u25cf Our" in out, out
+    assert "unverified" in out and "not checked" in run(*scr)
     # rank, model error and loss flag are reported
     assert all(1 <= float(x["model_error"]) < 3 and x["loss"] == "False" for x in s) and max(float(x["industry_rank_pct"]) for x in s[:20]) <= 10.1
 print("all checks passed")

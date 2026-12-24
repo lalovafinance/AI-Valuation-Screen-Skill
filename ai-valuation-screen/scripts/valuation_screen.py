@@ -207,6 +207,16 @@ def read_prices(path):
     return out
 
 
+def read_sentences(path):
+    """cik, filing_date, label, concrete, sentence: the concrete Current sentences of each 10-K."""
+    out = defaultdict(list)
+    with open(path, encoding="utf-8-sig", newline="") as h:
+        for r in csv.DictReader(h):
+            if r["label"] == "Current" and r["concrete"].strip().lower() == "true":
+                out[firm_id(r["cik"]), to_date(r["filing_date"])].append(r["sentence"])
+    return out
+
+
 # ---------------------------------------------------------------- building company-years
 
 def next_year(dates, d):
@@ -455,6 +465,20 @@ def cmd_add_labels(a):
         w = csv.DictWriter(h, AI_COLUMNS, extrasaction="ignore")
         w.writeheader()
         w.writerows(old + [new])
+    if a.sentences:
+        if not texts:
+            sys.exit("--sentences needs --records")
+        cols = ["cik", "filing_date", "label", "concrete", "sentence"]
+        try:
+            old = list(csv.DictReader(open(a.sentences, encoding="utf-8-sig", newline="")))
+        except FileNotFoundError:
+            old = []
+        old = [r for r in old if (firm_id(r["cik"]), r["filing_date"]) != (firm_id(a.cik), a.filing_date)]
+        with open(a.sentences, "w", encoding="utf-8", newline="") as h:
+            w = csv.DictWriter(h, cols, extrasaction="ignore")
+            w.writeheader()
+            w.writerows(old + [dict(cik=a.cik, filing_date=a.filing_date, label=r["label"], concrete=r["concrete"],
+                                    sentence=texts[r["id"]]) for r in main])
     print(f"CIK {a.cik}: AI activity {act:.2f} from {n_ai} distinct AI sentences")
 
 
@@ -504,6 +528,19 @@ def cmd_screen(a):
         if o["rank"]:
             print(f"{o['rank']:>4}  {o['company'][:31]:32}{o['idea_score']:>6.0f}{o['value_score']:>7.0f}{o['ai_score']:>5.0f}"
                   f"{o['trend_score']:>7.0f}  {o['concerns'] or '-'}")
+    if not a.sentences:
+        print("\nAI evidence not checked: add --sentences FILE to see whose AI each company describes.")
+        return
+    text = read_sentences(a.sentences)
+    print("\nAI EVIDENCE. Decide for each company whether this AI is its own. If every sentence is about a partner's, supplier's or "
+          "customer's AI, take the company out of any list you show and say why.")
+    for o in obs[:a.top]:
+        if o["rank"]:
+            t = text.get((o["cik"], o["filed"]), [])
+            t = [t[g[0]] for g in distinct(t)]
+            print(f"\n{o['rank']}. {o['company']}: {len(t)} different concrete sentences" + ("" if t else ", so the AI score is unverified"))
+            for x in t[:4]:
+                print("   - " + (x if len(x) <= 300 else x[:297] + "..."))
 
 
 def market_return(index, d0, d1):
@@ -604,6 +641,7 @@ def main():
     q.add_argument("labels", help="classifier output: JSON lines or a JSON list")
     q.add_argument("--meta", help="records.meta.jsonl from build_records.py; checks ids and leaves out Item 1A")
     q.add_argument("--records", help="records.jsonl given to the classifier; needed to count repeated sentences once")
+    q.add_argument("--sentences", help="file of labeled sentences to create or update, for the evidence check in screen")
     q.add_argument("--cik", required=True)
     q.add_argument("--report-date", required=True, help="fiscal year-end, YYYY-MM-DD")
     q.add_argument("--filing-date", required=True, help="YYYY-MM-DD")
@@ -623,12 +661,15 @@ def main():
         q.add_argument("--out", required=name == "screen")
         if name == "screen":
             q.add_argument("--prices", help="cik, price_date, market_cap ($ millions) for a current screen")
+            q.add_argument("--sentences", help="cik, filing_date, label, concrete, sentence: prints the AI evidence of the top companies")
             q.add_argument("--year", type=int, help="pricing year (default: latest full year)")
         else:
             q.add_argument("--market", help="monthly index file with DATE and vwretd")
             q.add_argument("--min-year-n", type=int, default=5, help="companies per side for a year to count")
         q.set_defaults(run=fn)
     a = p.parse_args()
+    for f in (sys.stdout, sys.stderr):
+        f.reconfigure(encoding="utf-8", errors="replace")     # 10-K text holds characters a Windows console cannot print
     a.run(a)
 
 

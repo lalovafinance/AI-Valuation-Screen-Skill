@@ -39,8 +39,11 @@ The score is the weighted geometric mean. The share of AI sentences that are con
   partners' AI and should be taken out.
 - **Concerns:** 15 of the 20 lose money. The list leans toward small, loss-making software and health companies.
 
-**Not tested on returns.** The 2016 to 2024 data was already used for the tests below, and in those years 10-Ks that could
-not pass the old filters were never labeled. A fair test needs fiscal 2025 data and these settings unchanged.
+**Returns: no edge.** The 20 top-ranked companies of each year were compared with low-valued companies without strong AI
+activity, on the data described below. The difference was -0.2% (t = -0.05, 2.45 needed, 7 years, 142 company-years):
+positive in 2017 to 2019 and negative in 2020 to 2023. The settings were fixed before this was run, but it is not a clean
+test: the same years had been used before, and 10-Ks from before 2024 that could not pass the old filters were never
+labeled. A clean test needs fiscal 2025 data and these settings unchanged.
 
 ## Backtests of the earlier pass/fail version (December 2026)
 
