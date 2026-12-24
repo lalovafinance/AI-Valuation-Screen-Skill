@@ -12,8 +12,6 @@ reads the AI sentences in a 10-K and separates real, current AI use from plans, 
 **The list says which companies to study first. It does not show that any of them is undervalued, and nothing in it is
 investment advice.**
 
-**Status:** version 0.6.2, a prototype. It has not been shown to find undervalued companies or predict returns.
-
 ## How the score works
 
 Each company gets an idea score from 0 to 100, built from three parts:
