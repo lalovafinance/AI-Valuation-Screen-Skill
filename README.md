@@ -7,7 +7,8 @@ industry peers. It builds on the
 It is a research tool for choosing companies to study and gathering the evidence on each. It is **not** a way to find
 undervalued stocks, and nothing in it is investment advice.
 
-**Status:** version 0.3.0, a prototype.
+**Status:** version 0.4.0, a prototype. Valuations are rough: the model is typically off by a factor of 2 to 3, so the
+skill reports each company's rank among its peers, not an exact gap.
 
 ## What the tests found
 

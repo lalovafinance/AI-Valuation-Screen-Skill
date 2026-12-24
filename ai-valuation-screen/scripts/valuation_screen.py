@@ -19,6 +19,7 @@ import argparse
 import csv
 import json
 import math
+import re
 import sys
 from collections import defaultdict
 from datetime import date, datetime, timedelta
@@ -259,7 +260,7 @@ def build(fin, ai, prices=None, min_cap=50.0, min_price=1.0, keep_financials=Fal
                  "book": f["ceq"], "ai_activity": filing["activity"] if filing else None,
                  "ai_sentences": filing["sentences"] if filing else None,
                  "sales": f["sale"], "margin": f["oibdp"] / f["sale"] if f["oibdp"] is not None else None,
-                 "growth": None, "margin_change": None, "ret": None, "year": pdate.year}
+                 "growth": None, "margin_change": None, "ret": None, "year": pdate.year, "loss": f["ib"] < 0}
             if prev and prev["sale"] and prev["sale"] > 0:
                 o["growth"] = f["sale"] / prev["sale"] - 1
                 if prev["oibdp"] is not None and o["margin"] is not None:
@@ -299,6 +300,10 @@ def value(obs, min_group=30):
         for n, o in enumerate(sorted(g, key=lambda o: o["gap"])):
             o["gap_pct"] = 100 * (n + 0.5) / len(g)
         m = mean([o["y"] for o in g])
+        err = math.sqrt(sum(o["gap"] ** 2 for o in g) / max(1, len(g) - len(b)))
+        for o in g:
+            o["model_error"] = math.exp(err)              # typical error as a factor: 2.9 = off by 2.9 times
+            o["within_error"] = abs(o["gap"]) <= err
         fits[k] = 1 - sum(o["gap"] ** 2 for o in g) / sum((o["y"] - m) ** 2 for o in g)
         kept += g
     return kept, fits
@@ -308,9 +313,33 @@ def flags(o, a):
     o["strong_ai"] = o["ai_activity"] is not None and o["ai_activity"] >= a.min_activity and \
         (not o["ai_sentences"] or o["ai_activity"] / o["ai_sentences"] >= a.min_share)
     o["cheap"] = o["gap_pct"] <= a.cheap_pct
-    o["healthy"] = o["growth"] is not None and o["growth"] >= 0 and \
+    o["not_shrinking"] = o["growth"] is not None and o["growth"] >= 0 and \
         o["margin_change"] is not None and o["margin_change"] >= -0.02
-    o["match"] = o["strong_ai"] and o["cheap"] and o["healthy"]
+    o["match"] = o["strong_ai"] and o["cheap"] and o["not_shrinking"]
+
+
+def distinct(texts, same=0.6):
+    """Group near-identical sentences: a list of index lists. Same = share of words in common (Jaccard)."""
+    groups = []
+    for i, t in enumerate(texts):
+        w = set(re.findall(r"[a-z0-9]+", t.lower()))
+        for g in groups:
+            if len(w & g[0]) >= same * max(1, len(w | g[0])):
+                g[1].append(i)
+                break
+        else:
+            groups.append((w, [i]))
+    return [g[1] for g in groups]
+
+
+def activity(rows, texts=None):
+    """(expected number of concrete Current sentences, AI sentences), each repeated sentence counted once.
+
+    rows: classifier outputs from Items 1 and 7; texts: their target sentences, or None to skip the repeat check."""
+    rows = [(r, t) for r, t in zip(rows, texts or [None] * len(rows)) if r["label"] != "NotAI"]
+    groups = distinct([t for _, t in rows]) if texts else [[i] for i in range(len(rows))]
+    score = [r["probs"]["Current"] if r["concrete"] else 0.0 for r, _ in rows]
+    return sum(max(score[i] for i in g) for g in groups), len(groups)
 
 
 # ---------------------------------------------------------------- commands
@@ -345,10 +374,21 @@ def cmd_add_labels(a):
         lost = set(items) - {r["id"] for r in rows}
         if lost:
             sys.exit(f"{len(lost)} records have no label, e.g. {sorted(lost)[:3]}. Label them first.")
-    ai = [r for r in rows if r["label"] != "NotAI"]
-    act = sum(r["probs"]["Current"] for r in ai if r["concrete"] and items.get(r["id"], "").upper() != "1A")
+    texts = {}
+    if a.records:
+        for line in open(a.records, encoding="utf-8"):
+            if line.strip():
+                m = json.loads(line)
+                texts[m["id"]] = m["target"]
+        gone = [r["id"] for r in rows if r["id"] not in texts]
+        if gone:
+            sys.exit(f"{len(gone)} labels have no record in {a.records}, e.g. {gone[:3]}")
+    main = [r for r in rows if items.get(r["id"], "").upper() != "1A"]
+    risk = [r for r in rows if items.get(r["id"], "").upper() == "1A"]
+    act, n_main = activity(main, [texts[r["id"]] for r in main] if texts else None)
+    n_ai = n_main + activity(risk, [texts[r["id"]] for r in risk] if texts else None)[1]
     new = {"cik": a.cik, "report_date": a.report_date, "filing_date": a.filing_date,
-           "ai_activity": round(act, 3), "ai_sentences": len(ai)}
+           "ai_activity": round(act, 3), "ai_sentences": n_ai}
     try:
         old = list(csv.DictReader(open(a.out, encoding="utf-8-sig", newline="")))
     except FileNotFoundError:
@@ -358,12 +398,12 @@ def cmd_add_labels(a):
         w = csv.DictWriter(h, AI_COLUMNS, extrasaction="ignore")
         w.writeheader()
         w.writerows(old + [new])
-    print(f"CIK {a.cik}: AI activity {act:.2f} from {len(ai)} AI sentences")
+    print(f"CIK {a.cik}: AI activity {act:.2f} from {n_ai} distinct AI sentences")
 
 
 OUT = ["company", "tic", "cik", "industry_name", "fiscal_year_end", "filed", "price_date", "market_cap",
-       "expected_cap", "gap_percent", "gap_pct", "ai_activity", "ai_sentences", "growth", "margin", "margin_change",
-       "strong_ai", "cheap", "healthy", "match"]
+       "industry_rank_pct", "model_error", "within_error", "ai_activity", "ai_sentences", "growth", "margin", "margin_change",
+       "loss", "strong_ai", "cheap", "not_shrinking", "match"]
 
 
 def load(a):
@@ -392,19 +432,22 @@ def cmd_screen(a):
         w = csv.DictWriter(h, OUT, extrasaction="ignore")
         w.writeheader()
         for o in obs:
-            r = {**o, "industry_name": IND_NAMES[o["industry"]], "gap_percent": 100 * (math.exp(o["gap"]) - 1)}
+            r = {**o, "industry_name": IND_NAMES[o["industry"]], "industry_rank_pct": round(o["gap_pct"], 1)}
             w.writerow({k: round(v, 4) if isinstance(v, float) else v for k, v in r.items()})
-    n = {k: sum(o[k] for o in obs) for k in ("strong_ai", "cheap", "healthy", "match")}
+    n = {k: sum(o[k] for o in obs) for k in ("strong_ai", "cheap", "not_shrinking", "match")}
     lo, hi = min(o["price_date"] for o in obs), max(o["price_date"] for o in obs)
     print(f"Pricing year {year} (prices from {lo} to {hi}): {len(obs)} companies valued, "
           f"{sum(o['ai_activity'] is not None for o in obs)} of them with AI data, {n['strong_ai']} with strong "
           f"AI activity, {n['cheap']} cheap, {n['match']} match all three filters")
     print("Fit of the valuation model by industry (R2): "
           + ", ".join(f"{IND_NAMES[k[1]]} {v:.2f}" for k, v in sorted(fits.items()) if k[0] == year))
+    print("Rank: 5% means only 5% of industry peers are valued lower for their fundamentals. Model error: how far off the "
+          "model typically is.")
     for o in obs:
         if o["match"]:
-            print(f"  {o['company'][:34]:34} {100 * (math.exp(o['gap']) - 1):6.0f}% vs expected value   "
-                  f"AI activity {o['ai_activity']:.1f}   sales {100 * o['growth']:+.0f}%")
+            print(f"  {o['company'][:34]:34} lowest {max(1, math.ceil(o['gap_pct'])):2d}% of its industry   model error "
+                  f"x{o['model_error']:.1f}{' (gap within it)' if o['within_error'] else ''}   AI activity "
+                  f"{o['ai_activity']:.1f}   sales {100 * o['growth']:+.0f}%{'   LOSS' if o['loss'] else ''}")
 
 
 def market_return(index, d0, d1):
@@ -503,6 +546,7 @@ def main():
     q = s.add_parser("add-labels")
     q.add_argument("labels", help="classifier output: JSON lines or a JSON list")
     q.add_argument("--meta", help="records.meta.jsonl from build_records.py; checks ids and leaves out Item 1A")
+    q.add_argument("--records", help="records.jsonl given to the classifier; needed to count repeated sentences once")
     q.add_argument("--cik", required=True)
     q.add_argument("--report-date", required=True, help="fiscal year-end, YYYY-MM-DD")
     q.add_argument("--filing-date", required=True, help="YYYY-MM-DD")

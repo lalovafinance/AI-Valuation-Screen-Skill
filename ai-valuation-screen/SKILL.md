@@ -4,7 +4,7 @@ description: Finds U.S. companies that report concrete AI use in their 10-Ks and
 license: MIT
 compatibility: Needs Python 3.9 or later, no packages. The user supplies financial data; none is included.
 metadata:
-  version: 0.3.0
+  version: 0.4.0
 ---
 
 # AI Valuation Screen
@@ -46,9 +46,10 @@ users with their peers, and to gather the evidence for one company.
 **AI activity.** One row per 10-K: `cik, report_date, filing_date, ai_activity, ai_sentences`. For each 10-K, build and
 label the records with the ai-disclosure-classifier skill, then:
 
-`python scripts/valuation_screen.py add-labels labels.jsonl --meta records.meta.jsonl --cik CIK --report-date YYYY-MM-DD --filing-date YYYY-MM-DD --out ai_activity.csv`
+`python scripts/valuation_screen.py add-labels labels.jsonl --records records.jsonl --meta records.meta.jsonl --cik CIK --report-date YYYY-MM-DD --filing-date YYYY-MM-DD --out ai_activity.csv`
 
-`ai_activity` is the expected number of concrete Current sentences outside Item 1A. A 10-K with no AI sentence needs a
+`ai_activity` is the expected number of concrete Current sentences outside Item 1A; with `--records`, near-identical
+sentences count once. A 10-K with no AI sentence needs a
 row with zeros; a company without a row counts as unknown, not as having no AI. If the user has only keyword counts,
 they can fill the same columns, but tell them the measure is cruder and call it a proxy in the results.
 
@@ -66,7 +67,7 @@ Add `--prices prices.csv` or `--year YYYY` if needed. The output lists every com
 |---|---|
 | **Strong AI activity** | at least 2 concrete Current sentences, and at least 25% of its AI sentences |
 | **Low value** | valuation gap in the lowest 30% of its industry and year |
-| **Healthy** | sales did not fall, and operating margin fell by no more than 2 points |
+| **Not shrinking** | sales did not fall, and operating margin fell by no more than 2 points; the company may still lose money |
 
 Do not loosen the settings just because the list is short or empty. Report it as it is.
 
@@ -74,23 +75,30 @@ Do not loosen the settings just because the list is short or empty. Report it as
 
 For each match:
 
-- **Extreme gap** (market value more than 70% below expected): look for a cause such as a pending deal, a spin-off, a
+- **Extreme rank** (lowest 5% of its industry): look for a cause such as a pending deal, a spin-off, a
   share-count error or heavy cash burn. Flag it.
 - **Extreme growth** (sales up more than 100%): usually a tiny base or an acquisition. Flag it.
-- **AI evidence:** read the sentences labeled Current and concrete. Drop your confidence if they describe a minor tool.
+- **Rough value** (`within_error` is True): the gap is no larger than the model's typical error. Say "somewhat low", not
+  "low".
+- **Loss** (`loss` is True): always flag it.
+- **AI evidence:** read the sentences labeled Current and concrete. Check that the AI is the company's own and not a
+  partner's or supplier's; if it is not, say the company should not count as a match. Say so if they describe a minor
+  tool, or if the AI activity is below 3, because another labeling run could drop the company.
 - **Industry fit:** Fama-French groups are broad. Say if the peers are a poor match.
 
 ## Step 4: Present it
 
 Start with the price date, how many companies were valued, how many had AI data and how many matched.
 Call them "matches", not picks or bargains. Then a
-table: company, market value, gap against expected value, AI activity, sales growth, flags. Then the rule 1 statement.
+table: company, market value, rank in its industry ("lowest 5%"), AI activity, sales growth, flags including losses.
+State the model error once, for example "the model is typically off by a factor of 2.9 for software". Do not give an
+expected value or a percentage below it. Then the rule 1 statement.
 
 For each company the user wants reviewed, write one page:
 
-1. **Valuation:** market value, expected value, percentile in its industry, price date.
+1. **Valuation:** market value, rank in its industry, model error, price date.
 2. **AI evidence:** two or three short quotes from the 10-K, with the item they come from.
-3. **Fundamentals:** sales growth, margin and its change.
+3. **Fundamentals:** sales growth, margin and its change, and whether it makes a loss.
 4. **Why the market may be right:** the most important section. Give the two or three strongest reasons, such as
    shrinking end markets, debt, dilution, or AI that customers get elsewhere.
 5. **What to check next:** specific filings or figures that would settle it.

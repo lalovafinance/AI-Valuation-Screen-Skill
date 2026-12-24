@@ -66,4 +66,13 @@ with tempfile.TemporaryDirectory() as t:
     run(*base, "--meta", d / "m.jsonl"); run(*base, "--meta", d / "m.jsonl")
     x = list(csv.DictReader(open(d / "act.csv"))); assert len(x) == 1 and float(x[0]["ai_activity"]) == 1 and x[0]["ai_sentences"] == "4", x
     (d / "m.jsonl").write_text((d / "m.jsonl").read_text() + '\n{"id": "z", "item": "1"}'); assert "no label" in run(*base, "--meta", d / "m.jsonl", ok=False)
+    # repeated sentences count once; different ones do not merge
+    X = ["We use machine learning to price claims in our network.", "We use machine learning to price claims in our network today.", "Our robots use computer vision to sort parcels."]
+    assert v.distinct(X) == [[0, 1], [2]]
+    (d / "l2.jsonl").write_text("\n".join(json.dumps(dict(id=str(i), label="Current", concrete=True, probs=pr("Current"))) for i in range(3)))
+    (d / "r2.jsonl").write_text("\n".join(json.dumps(dict(id=str(i), target=x)) for i, x in enumerate(X)))
+    run("add-labels", d / "l2.jsonl", "--records", d / "r2.jsonl", "--cik", 8, "--report-date", "2023-12-31", "--filing-date", "2024-02-20", "--out", d / "a2.csv")
+    x = list(csv.DictReader(open(d / "a2.csv")))[0]; assert float(x["ai_activity"]) == 2 and x["ai_sentences"] == "2", x
+    # rank, model error and loss flag are reported
+    assert all(1 <= float(x["model_error"]) < 3 and x["loss"] == "False" for x in s) and max(float(x["industry_rank_pct"]) for x in s if x["match"] == "True") <= 10
 print("all checks passed")
