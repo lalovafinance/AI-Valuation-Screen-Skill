@@ -7,12 +7,13 @@ industry peers. It builds on the
 It is a research tool for choosing companies to study and gathering the evidence on each. It is **not** a way to find
 undervalued stocks, and nothing in it is investment advice.
 
-**Status:** version 0.4.0, a prototype. Valuations are rough: the model is typically off by a factor of 2 to 3, so the
+**Status:** version 0.5.0, a prototype. Valuations are rough: the model is typically off by a factor of 2 to 3, so the
 skill reports each company's rank among its peers, not an exact gap.
 
 ## What the tests found
 
-The rules were set before the results were seen, using labels for 1,746 10-Ks.
+The rules were set before the results were seen, using labels for 1,746 10-Ks. Two later corrections to how AI activity is
+counted changed the return figures but not the conclusion.
 
 | Question | Result |
 |---|---|

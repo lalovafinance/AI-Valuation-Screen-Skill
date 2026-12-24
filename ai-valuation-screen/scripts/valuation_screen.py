@@ -556,7 +556,8 @@ def main():
         q = s.add_parser(name)
         q.add_argument("--financials", required=True)
         q.add_argument("--ai", required=True)
-        q.add_argument("--min-activity", type=float, default=2, help="concrete Current sentences needed (default 2)")
+        q.add_argument("--min-activity", type=float, default=1.5,
+                       help="expected concrete Current sentences needed; 1.5 is about two clear ones (default 1.5)")
         q.add_argument("--min-share", type=float, default=0.25, help="as a share of AI sentences (default 0.25)")
         q.add_argument("--cheap-pct", type=float, default=30, help="cheapest X%% of the industry-year (default 30)")
         q.add_argument("--min-cap", type=float, default=50, help="smallest market value, $ millions (default 50)")

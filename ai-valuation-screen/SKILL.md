@@ -4,7 +4,7 @@ description: Finds U.S. companies that report concrete AI use in their 10-Ks and
 license: MIT
 compatibility: Needs Python 3.9 or later, no packages. The user supplies financial data; none is included.
 metadata:
-  version: 0.4.0
+  version: 0.5.0
 ---
 
 # AI Valuation Screen
@@ -65,7 +65,7 @@ Add `--prices prices.csv` or `--year YYYY` if needed. The output lists every com
 
 | Filter | Default |
 |---|---|
-| **Strong AI activity** | at least 2 concrete Current sentences, and at least 25% of its AI sentences |
+| **Strong AI activity** | AI activity of at least 1.5, which is about two clear concrete Current sentences (each counts for its probability, about 0.9), and at least 25% of its AI sentences |
 | **Low value** | valuation gap in the lowest 30% of its industry and year |
 | **Not shrinking** | sales did not fall, and operating margin fell by no more than 2 points; the company may still lose money |
 
@@ -83,7 +83,8 @@ For each match:
 - **Loss** (`loss` is True): always flag it.
 - **AI evidence:** read the sentences labeled Current and concrete. Check that the AI is the company's own and not a
   partner's or supplier's; if it is not, say the company should not count as a match. Say so if they describe a minor
-  tool, or if the AI activity is below 3, because another labeling run could drop the company.
+  tool, or if it is close to a cutoff (AI activity below 2, or a share near 25%), because another labeling run could
+  drop the company.
 - **Industry fit:** Fama-French groups are broad. Say if the peers are a poor match.
 
 ## Step 4: Present it

@@ -25,7 +25,7 @@ def make(d, bonus):
             fin.append(dict(gvkey=i + 1, cik=1000 + i, tic=f"T{i}", conm=f"Firm {i}", datadate=f"{y}-12-31", fyear=y, sic=7372,
                 at=2 * book, ceq=book, sale=book, oibdp=.2 * book, ib=.1 * book, xrd=.1 * book, dltt=.1 * book, dlc=0,
                 csho=cap / new, prcc_f=new, ajex=1, dvpsx_f=0))
-            if i < 150: ai.append(dict(cik=1000 + i, report_date=f"{y}-12-31", filing_date=f"{y + 1}-02-20", ai_activity=5 if i < 40 else 0, ai_sentences=8 if i < 40 else 1))
+            if i < 150: ai.append(dict(cik=1000 + i, report_date=f"{y}-12-31", filing_date=f"{y + 1}-02-20", ai_activity=1.86 if i < 40 else 0, ai_sentences=4 if i < 40 else 1))
     for n, rows in (("fin", fin), ("ai", ai)):
         with open(d / f"{n}.csv", "w", newline="") as h:
             w = csv.DictWriter(h, rows[0]); w.writeheader(); w.writerows(rows)
