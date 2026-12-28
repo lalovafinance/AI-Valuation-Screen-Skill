@@ -127,8 +127,7 @@ what went wrong and what was fixed since are in [`evals/RESULTS.md`](evals/RESUL
   not an exact gap.
 - **A low value can be deserved.** Debt, shrinking markets or a pending deal may explain it.
 - **The list leans toward small companies that lose money:** 15 of the top 20 for 2024 did.
-- **AI use is self-reported.** The score reflects what the 10-K says, and the labels were checked against a Claude judge,
-  not human labels.
+- **AI use is self-reported.** The score reflects what the 10-K says, and the labels were checked against a Claude judge.
 
 ## Contents
 
