@@ -4,7 +4,7 @@ description: Ranks U.S. companies as research ideas by combining a low valuation
 license: MIT
 compatibility: Needs Python 3.9 or later, no packages. The user supplies financial data; none is included.
 metadata:
-  version: 0.6.2
+  version: 0.6.3
 ---
 
 # AI Valuation Screen
@@ -50,6 +50,10 @@ sentences count once. A 10-K with no AI sentence needs a
 row with zeros; a company without a row counts as unknown, not as having no AI. If the user has only keyword counts,
 they can fill the same columns, but tell them the measure is cruder and call it a proxy in the results.
 
+**Company measures (optional, recommended).** They show what kind of AI each company has. From the same labels, run
+`scripts/company_measures.py add` of the ai-disclosure-classifier skill for each 10-K, always with `--filing-date`, then its `panel` command for the
+change from the year before. Pass the result to `screen` as `--measures`.
+
 **Prices.** By default the price is the first fiscal year-end after the 10-K was filed. For a current list, ask the
 user for a file with `cik, price_date, market_cap` ($ millions) covering the peers too, at least 30 per industry.
 
@@ -57,7 +61,7 @@ user for a file with `cik, price_date, market_cap` ($ millions) covering the pee
 
 `python scripts/valuation_screen.py screen --financials financials.csv --ai ai_activity.csv --sentences ai_sentences.csv --out ranked.csv`
 
-`--sentences` prints the AI sentences behind each top company; always use it. Add `--prices prices.csv`, `--year YYYY` or
+`--sentences` prints the AI sentences behind each top company; always use it. Add `--measures measures.csv` if the user has it, and `--prices prices.csv`, `--year YYYY` or
 `--top N` if needed. The output lists every company valued, ranked ones first.
 
 | Part | Weight | Meaning |
@@ -82,6 +86,9 @@ The `concerns` column flags problems but does not lower the score. For each comp
 - **AI evidence:** read the sentences the script prints under each company. If they are all about a partner's or
   supplier's AI, take the company out of the list and say so. If you could not read them, say that its AI is unverified. Say so if they describe a minor
   tool.
+- **What kind of AI** (with `--measures`): say whether the company sells AI or uses it, and how much of its AI talk is specific.
+  Pass on "little of its AI talk is specific" and "its AI is not in what it sells". The second is not a fault: AI in a company's own operations
+  can matter too. If the note says `sample` or `few AI sentences`, call the numbers rough. They never change the score or the order.
 - **Industry fit:** Fama-French groups are broad. Say if the peers are a poor match.
 
 ## Step 4: Present it

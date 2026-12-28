@@ -82,6 +82,14 @@ with tempfile.TemporaryDirectory() as t:
     scr = ["screen", "--financials", d / "fin.csv", "--ai", d / "ai.csv", "--out", d / "s4.csv"]
     out = run(*scr, "--sentences", d / "t.csv"); assert "Firm 0: 2 different concrete" in out and "vague" not in out and "\u25cf Our" in out, out
     assert "unverified" in out and "not checked" in run(*scr)
+    # company measures are shown and can add a concern, but never change a score or a rank; another 10-K's row is not used
+    (d / "cm.csv").write_text("cik,report_date,filing_date,substance_share,product_share,d_aicur_conc,note\n"
+                              "1000,2022-12-31,2023-02-20,0.1,0.05,1.5,sample\n1001,2022-12-31,2023-02-20,0.8,,,\n1002,2022-12-31,2023-06-01,0.1,0,,\n")
+    out = run(*scr[:-1], d / "s5.csv", "--measures", d / "cm.csv"); n = {x["cik"]: x for x in csv.DictReader(open(d / "s5.csv"))}; o = {x["cik"]: x for x in csv.DictReader(open(d / "s4.csv"))}
+    assert all(n[c][k] == o[c][k] for c in o for k in ("rank", "idea_score", "value_score", "ai_score", "trend_score")) and "WHAT KIND OF AI" in out
+    assert "little of its AI talk is specific; its AI is not in what it sells" in n["1000"]["concerns"] and n["1000"]["d_aicur_conc"] == "1.5"
+    assert n["1001"]["concerns"] == o["1001"]["concerns"] and n["1001"]["product_share"] == "" and n["1002"]["substance_share"] == "" == o["1000"]["substance_share"]
+    (d / "cm.csv").write_text("cik,report_date,filing_date,substance_share,product_share,note\n5,2022-12-31,,0.1,0,\n"); assert "matches a company" in run(*scr, "--measures", d / "cm.csv", ok=False)
     # rank, model error and loss flag are reported
     assert all(1 <= float(x["model_error"]) < 3 and x["loss"] == "False" for x in s) and max(float(x["industry_rank_pct"]) for x in s[:20]) <= 10.1
 print("all checks passed")

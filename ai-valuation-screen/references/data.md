@@ -36,6 +36,12 @@ date, the primary share class is kept. Missing R&D and missing debt are treated 
 `cik, filing_date, label, concrete, sentence`: the labeled sentences outside Item 1A. `add-labels` writes them with
 `--records` and `--sentences`, and `screen --sentences` prints them under each top company.
 
+## Company measures, optional
+
+Output of `company_measures.py` (its `add` or `panel` command) from the ai-disclosure-classifier skill. `screen --measures` uses `cik,
+report_date, filing_date, substance_share, product_share, note` and, from `panel`, `d_aicur_conc`. A row counts only if it is for the same
+10-K: report date within 10 days, and the same filing date if one is given.
+
 ## Prices, for a current screen
 
 `cik, price_date, market_cap` with market value in $ millions. Only each company's latest fiscal year is used, and a

@@ -7,28 +7,33 @@ undervalued companies or predict returns.
 
 1,556 companies were valued, 1,164 had AI data and 305 were ranked. The top 20:
 
-| Rank | Company | Score | Value | AI | Trend | Concerns |
-|---|---|---|---|---|---|---|
-| 1 | Korro Bio | 97 | 98 | 97 | 95 | loses money; extremely low value; sales more than doubled |
-| 2 | SoundHound AI | 95 | 89 | 100 | 98 | loses money |
-| 3 | Powerfleet | 93 | 95 | 98 | 82 | loses money |
-| 4 | Super Micro Computer | 92 | 98 | 98 | 73 | extremely low value |
-| 5 | Byrna Technologies | 91 | 90 | 95 | 88 | its AI is mostly an advertising system |
-| 6 | TechTarget | 90 | 99 | 82 | 92 | loses money; extremely low value |
-| 7 | Mobileye | 90 | 91 | 100 | 72 | loses money |
-| 8 | Upwork | 88 | 91 | 99 | 66 | - |
-| 9 | Freshworks | 88 | 82 | 100 | 78 | low value is within model error |
-| 10 | Vuzix | 88 | 86 | 98 | 72 | loses money; low value is within model error |
-| 11 | UiPath | 87 | 84 | 100 | 71 | low value is within model error |
-| 12 | TaskUs | 86 | 88 | 100 | 63 | - |
-| 13 | Pegasystems | 85 | 78 | 100 | 72 | low value is within model error |
-| 14 | OptimizeRx | 85 | 79 | 95 | 79 | low value is within model error |
-| 15 | Pinterest | 85 | 92 | 91 | 62 | - |
-| 16 | One Stop Systems | 85 | 69 | 99 | 91 | loses money; low value is within model error |
-| 17 | PAR Technology | 84 | 86 | 82 | 84 | loses money; low value is within model error |
-| 18 | Yelp | 84 | 98 | 100 | 43 | extremely low value |
-| 19 | MARA Holdings | 83 | 93 | 100 | 46 | loses money; its AI work is early, with no material revenue |
-| 20 | Sanmina | 83 | 85 | 87 | 72 | low value is within model error |
+| Rank | Company | Score | Value | AI | Trend | Specific | Sold | Concerns |
+|---|---|---|---|---|---|---|---|---|
+| 1 | Korro Bio | 97 | 98 | 97 | 95 | 86% | 0% | loses money; extremely low value; sales more than doubled; its AI is not in what it sells |
+| 2 | SoundHound AI | 95 | 89 | 100 | 98 | ~41% | ~79% | loses money |
+| 3 | Powerfleet | 93 | 95 | 98 | 82 | ~30% | ~68% | loses money |
+| 4 | Super Micro Computer | 92 | 98 | 98 | 73 | ~29% | ~76% | extremely low value |
+| 5 | Byrna Technologies | 91 | 90 | 95 | 88 | 91% | 0% | its AI is mostly an advertising system; its AI is not in what it sells |
+| 6 | TechTarget | 90 | 99 | 82 | 92 | ~18% | ~65% | loses money; extremely low value; little of its AI talk is specific |
+| 7 | Mobileye | 90 | 91 | 100 | 72 | ~42% | ~46% | loses money |
+| 8 | Upwork | 88 | 91 | 99 | 66 | ~37% | ~46% | - |
+| 9 | Freshworks | 88 | 82 | 100 | 78 | ~68% | ~93% | low value is within model error |
+| 10 | Vuzix | 88 | 86 | 98 | 72 | ~28% | ~65% | loses money; low value is within model error |
+| 11 | UiPath | 87 | 84 | 100 | 71 | ~30% | ~66% | low value is within model error |
+| 12 | TaskUs | 86 | 88 | 100 | 63 | ~48% | ~48% | - |
+| 13 | Pegasystems | 85 | 78 | 100 | 72 | ~68% | ~97% | low value is within model error |
+| 14 | OptimizeRx | 85 | 79 | 95 | 79 | 80% | 78% | low value is within model error |
+| 15 | Pinterest | 85 | 92 | 91 | 62 | 53% | 30% | - |
+| 16 | One Stop Systems | 85 | 69 | 99 | 91 | ~24% | ~48% | loses money; low value is within model error; little of its AI talk is specific |
+| 17 | PAR Technology | 84 | 86 | 82 | 84 | 62% | 49% | loses money; low value is within model error |
+| 18 | Yelp | 84 | 98 | 100 | 43 | ~57% | ~58% | extremely low value |
+| 19 | MARA Holdings | 83 | 93 | 100 | 46 | ~39% | ~0% | loses money; its AI work is early, with no material revenue; its AI is not in what it sells |
+| 20 | Sanmina | 83 | 85 | 87 | 72 | ~18% | ~35% | low value is within model error; little of its AI talk is specific |
+
+**Specific** and **Sold** were added on December 28, 2026 and do not count in the score, so no rank changed. *Specific* is the part of
+a company's AI talk that is concrete and current. *Sold* is the part of its current AI that is in what it sells; the rest is AI it
+uses, builds or invests in. `~` marks estimates from 15 of the company's AI sentences. Both come from the
+[classifier's company measures](https://github.com/lalovafinance/AI-Disclosure-Classifier-Skill#how-the-numbers-are-calculated).
 
 The parts are explained in [`method.md`](../ai-valuation-screen/references/method.md). An extremely low value usually has a
 cause, so look for one first. The notes on Byrna and MARA come from reading their AI sentences.

@@ -43,6 +43,15 @@ The score is the weighted geometric mean. The share of AI sentences that are con
   partners' AI and should be taken out. Relabeling does not fix this error, so check whose AI the sentences describe.
 - **Concerns:** 15 of the 20 lose money. The list leans toward small, loss-making software and health companies.
 
+## Company measures beside the score (version 0.6.3)
+
+With `--measures`, the screen shows three of the classifier's company measures: the specific, current share of the AI talk
+(`substance_share`), the part of current AI that is in what the company sells (`product_share`), and the change in concrete current AI per 10,000
+words from the year before (`d_aicur_conc`). A share below 25% or 10% adds a concern. These cutoffs are a judgment. Scores and ranks do not change.
+
+**Why they are not in the score.** The AI part already uses concrete current AI, as a number of sentences. Dividing it by the length of the 10-K
+kept 18 of the top 20 and 90 of the top 100 for 2026, and nothing shows that it would rank better.
+
 **Not proven.** The ranking has not been shown to find undervalued companies or predict returns. Tests so far found no link
 to later returns.
 

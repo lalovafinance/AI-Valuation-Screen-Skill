@@ -28,6 +28,7 @@ csv.field_size_limit(10**8)
 
 COLUMNS = ["gvkey", "cik", "tic", "conm", "datadate", "fyear", "sic", "at", "ceq", "sale", "oibdp", "ib", "xrd",
            "dltt", "dlc", "csho", "prcc_f", "ajex", "dvpsx_f"]
+LOW_SUBSTANCE, LOW_PRODUCT = 0.25, 0.10        # below these a concern is shown; the score does not change
 AI_COLUMNS = ["cik", "report_date", "filing_date", "ai_activity", "ai_sentences"]
 
 
@@ -217,6 +218,22 @@ def read_sentences(path):
     return out
 
 
+def read_measures(path):
+    """{cik: [row, ...]} from company_measures.py of the ai-disclosure-classifier skill (its add or its panel output)."""
+    out = defaultdict(list)
+    with open(path, encoding="utf-8-sig", newline="") as h:
+        rd = csv.DictReader(h)
+        miss = [c for c in ("cik", "report_date", "filing_date", "substance_share", "product_share", "note") if c not in (rd.fieldnames or [])]
+        if miss:
+            sys.exit(f"{path} lacks these columns: {', '.join(miss)}. Make it with company_measures.py.")
+        for r in rd:
+            p = to_date(r["report_date"])
+            if p:
+                out[firm_id(r["cik"])].append({"period": p, "filed": to_date(r["filing_date"]), "measures_note": r["note"],
+                                              **{k: num(r.get(k)) for k in ("substance_share", "product_share", "d_aicur_conc")}})
+    return out
+
+
 # ---------------------------------------------------------------- building company-years
 
 def next_year(dates, d):
@@ -385,6 +402,25 @@ def concerns(o):
     return "; ".join(c)
 
 
+def add_measures(obs, measures):
+    """Put the company measures of the same 10-K beside each company. For information only: scores and ranks stay the same."""
+    n = 0
+    for o in obs:
+        m = next((m for m in measures.get(o["cik"], []) if o["filed"] and abs((m["period"] - o["fiscal_year_end"]).days) <= 10
+                  and m["filed"] in (None, o["filed"])), None)
+        if not m:
+            continue
+        n += 1
+        o.update({k: m[k] for k in ("substance_share", "product_share", "d_aicur_conc", "measures_note")})
+        c = [o["concerns"]] if o["concerns"] else []
+        if o["rank"] and m["substance_share"] is not None and m["substance_share"] < LOW_SUBSTANCE:
+            c.append("little of its AI talk is specific")
+        if o["rank"] and m["product_share"] is not None and m["product_share"] < LOW_PRODUCT:
+            c.append("its AI is not in what it sells")
+        o["concerns"] = "; ".join(c)
+    return n
+
+
 def distinct(texts, same=0.6):
     """Group near-identical sentences: a list of index lists. Same = share of words in common (Jaccard)."""
     groups = []
@@ -484,7 +520,8 @@ def cmd_add_labels(a):
 
 OUT = ["rank", "company", "tic", "cik", "industry_name", "idea_score", "value_score", "ai_score", "trend_score", "concerns",
        "price_date", "fiscal_year_end", "filed", "market_cap", "industry_rank_pct", "model_error", "within_error",
-       "ai_activity", "ai_sentences", "growth", "margin", "margin_change", "loss"]
+       "ai_activity", "ai_sentences", "growth", "margin", "margin_change", "loss",
+       "substance_share", "product_share", "d_aicur_conc", "measures_note"]
 
 
 def load(a):
@@ -510,6 +547,8 @@ def cmd_screen(a):
     if not obs:
         sys.exit(f"No company could be valued in {year}. Years available: {sorted(size)}")
     obs.sort(key=lambda o: (o["rank"] is None, o["rank"] or 0, o["company"]))
+    if a.measures and not add_measures(obs, read_measures(a.measures)):
+        sys.exit(f"No 10-K in {a.measures} matches a company in this list. Check cik, report_date and filing_date.")
     with open(a.out, "w", encoding="utf-8", newline="") as h:
         w = csv.DictWriter(h, OUT, extrasaction="ignore")
         w.writeheader()
@@ -528,6 +567,16 @@ def cmd_screen(a):
         if o["rank"]:
             print(f"{o['rank']:>4}  {o['company'][:31]:32}{o['idea_score']:>6.0f}{o['value_score']:>7.0f}{o['ai_score']:>5.0f}"
                   f"{o['trend_score']:>7.0f}  {o['concerns'] or '-'}")
+    if a.measures:
+        pc = lambda x: "-" if x is None else f"{100 * x:.0f}%"
+        print("\nWHAT KIND OF AI (information only, not in the score). Specific: concrete current AI as a share of all its AI talk. Sold: AI in"
+              "\nwhat it sells as a share of its current AI. Change: concrete current AI per 10,000 words, against the 10-K a year earlier.\n")
+        print(f"{'rank':>4}  {'company':32}{'specific':>9}{'sold':>7}{'change':>8}  note")
+        for o in obs[:a.top]:
+            if o["rank"]:
+                d = o.get("d_aicur_conc")
+                print(f"{o['rank']:>4}  {o['company'][:31]:32}{pc(o.get('substance_share')):>9}{pc(o.get('product_share')):>7}"
+                      f"{'-' if d is None else format(d, '+.1f'):>8}  {o.get('measures_note', 'no measures') or '-'}")
     if not a.sentences:
         print("\nAI evidence not checked: add --sentences FILE to see whose AI each company describes.")
         return
@@ -662,6 +711,7 @@ def main():
         if name == "screen":
             q.add_argument("--prices", help="cik, price_date, market_cap ($ millions) for a current screen")
             q.add_argument("--sentences", help="cik, filing_date, label, concrete, sentence: prints the AI evidence of the top companies")
+            q.add_argument("--measures", help="company measures from the ai-disclosure-classifier skill: shown beside the ranking, not scored")
             q.add_argument("--year", type=int, help="pricing year (default: latest full year)")
         else:
             q.add_argument("--market", help="monthly index file with DATE and vwretd")

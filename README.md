@@ -33,6 +33,10 @@ Example of the output, with made-up companies:
 | 2 | Sample Robotics | 76 | 88 | 75 | 60 | - |
 | 3 | Demo Health | 68 | 70 | 95 | 33 | low value is within model error; sales fell |
 
+If you add the classifier's [company measures](https://github.com/lalovafinance/AI-Disclosure-Classifier-Skill#how-the-numbers-are-calculated),
+the list also shows what kind of AI each company has: how much of its AI talk is specific and current, whether the AI is in what it sells, and the
+change from the year before. This is information only and does not change the score.
+
 Concerns are shown beside the score and do not lower it. The skill also tells Claude to read the AI sentences behind the
 top companies and take out any whose AI belongs to a partner.
 
@@ -57,6 +61,7 @@ You supply the data. None is included, because Compustat and CRSP are licensed. 
 |---|---|
 | Annual financials for all companies, not only AI users | Compustat or a file with the same columns |
 | AI activity, one row per 10-K | the classifier's labels, added with `add-labels` |
+| Company measures (optional) | the classifier's `company_measures.py`, added with `--measures` |
 | Current prices (optional) | your own file; otherwise fiscal year-end prices are used |
 
 Claude runs the steps for you. To run them yourself, from the `ai-valuation-screen/` folder:
@@ -67,7 +72,7 @@ python scripts/valuation_screen.py add-labels labels.jsonl --records records.jso
 python scripts/valuation_screen.py screen --financials financials.csv --ai ai_activity.csv --sentences ai_sentences.csv --out ranked.csv
 ```
 
-Run `add-labels` once for each 10-K.
+Run `add-labels` once for each 10-K. To show the company measures, add `--measures measures.csv` to the last command.
 
 ## What the tests found
 
