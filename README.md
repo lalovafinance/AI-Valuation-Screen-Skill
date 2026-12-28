@@ -25,17 +25,35 @@ Each company gets an idea score from 0 to 100, built from three parts:
 The parts are multiplied (a weighted geometric mean), so a strong part cannot fully make up for a weak one. A company that
 reports no concrete AI use is not ranked. The weights are a judgment, set before any ranking was seen.
 
-Example of the output, with made-up companies:
+Four companies from the top 20 of the [2026 ranking](rankings/RANKING_2026.md), at prices of December 23, 2026:
 
-| Rank | Company | Score | Value | AI | Trend | Concerns |
-|---|---|---|---|---|---|---|
-| 1 | Example Software | 84 | 90 | 85 | 70 | loses money |
-| 2 | Sample Robotics | 76 | 88 | 75 | 60 | - |
-| 3 | Demo Health | 68 | 70 | 95 | 33 | low value is within model error; sales fell |
+| Rank | Company | Score | Value | AI | Trend | Specific | Sold | Concerns |
+|---|---|---|---|---|---|---|---|---|
+| 2 | SoundHound AI | 95 | 89 | 100 | 98 | ~41% | ~79% | loses money |
+| 5 | Byrna Technologies | 91 | 90 | 95 | 88 | 91% | 0% | its AI is mostly an advertising system; its AI is not in what it sells |
+| 6 | TechTarget | 90 | 99 | 82 | 92 | ~18% | ~65% | loses money; extremely low value; little of its AI talk is specific |
+| 13 | Pegasystems | 85 | 78 | 100 | 72 | ~68% | ~97% | low value is within model error |
 
-If you add the classifier's [company measures](https://github.com/lalovafinance/AI-Disclosure-Classifier-Skill#how-the-numbers-are-calculated),
-the list also shows what kind of AI each company has: how much of its AI talk is specific and current, whether the AI is in what it sells, and the
-change from the year before. This is information only and does not change the score.
+`~` marks estimates from 15 of the company's AI sentences.
+
+**Why the last columns matter.** Byrna and Pegasystems have almost the same AI score, 95 and 100, but their AI is very different:
+
+- **Pegasystems** sells it: its software uses AI to design applications and automate decisions for its customers.
+- **Byrna** makes less-lethal launchers. Nearly all the AI in its 10-K is a system that creates and places its own advertising.
+- **TechTarget** has some AI products, but much of its AI talk is general, such as remarks on AI as a topic its readers follow.
+
+The score alone does not show this.
+
+**Specific** and **Sold** show what kind of AI a company has. They appear if you add the classifier's
+[company measures](https://github.com/lalovafinance/AI-Disclosure-Classifier-Skill#how-the-numbers-are-calculated), and they do not change
+the score:
+
+- **Specific:** how much of the company's AI talk is concrete and current. Below 25%, the list adds the concern "little of its AI
+  talk is specific".
+- **Sold:** how much of its current AI is in what it sells, instead of AI it uses, builds or invests in. Below 10%, the list adds "its AI is not
+  in what it sells". That is not a fault, since AI in a company's own operations can matter too.
+
+The script also shows the change in specific, current AI talk from the year before.
 
 Concerns are shown beside the score and do not lower it. The skill also tells Claude to read the AI sentences behind the
 top companies and take out any whose AI belongs to a partner.
@@ -86,8 +104,9 @@ For 2024, of 2,649 companies valued, 440 reported concrete AI use and were ranke
 
 Details are in [`method.md`](ai-valuation-screen/references/method.md).
 
-**The 2026 ranking:** at prices of December 23, 2026, 1,556 companies were valued and 305 were ranked. The top 20, how it was
-made and its limits are in [`rankings/RANKING_2026.md`](rankings/RANKING_2026.md).
+**The 2026 ranking:** at prices of December 23, 2026, 1,556 companies were valued and 305 were ranked. The top 20, with
+how specific each company's AI talk is and whether its AI is in what it sells, is in
+[`rankings/RANKING_2026.md`](rankings/RANKING_2026.md), along with how it was made and its limits.
 
 **Does Claude follow the skill?** Sonnet 5.5 answered six requests on real companies, three times each, with and without
 the skill:
